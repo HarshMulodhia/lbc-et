@@ -86,8 +86,10 @@ class QuadrotorPyBullet:
         self._use_gui = use_gui
         self._motor = MotorModel(tau_m=0.02, n_rotors=4)
 
-        # 4-rotor X-configuration mixing matrix Γ ∈ R^{4×4}
+        # 4-rotor plus-frame mixing matrix Γ ∈ R^{4×4}
         # rows: [F_total, τ_x, τ_y, τ_z] in terms of rotor thrusts F_i
+        # Note: URDF rotor links are visual; aggregate thrust/torque are
+        # applied to the base body in this backend.
         l = vehicle.arm_length_m
         k_t = vehicle.k_thrust
         k_q = vehicle.k_torque

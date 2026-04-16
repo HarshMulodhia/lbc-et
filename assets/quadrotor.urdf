@@ -1,6 +1,8 @@
 <?xml version="1.0" ?>
 <!-- Heavy-duty quadrotor URDF for PyBullet simulation.
      Base inertial parameters are aligned with VehicleConfig true parameters at runtime.
+     Rotor links are visual placeholders; control allocation is handled in
+     src/sim/pybullet_backend.py and aggregate force/torque are applied at the base.
      docs/05_pybullet_simulation.md §2.1 -->
 <robot name="quadrotor_heavy_duty">
 
@@ -30,7 +32,7 @@
     </collision>
   </link>
 
-  <!-- ── Rotor 0: +x ─────────────────────────────────────────── -->
+  <!-- ── Rotor 0: +x (CCW) ───────────────────────────────────── -->
   <link name="rotor_0">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -51,7 +53,7 @@
     <axis xyz="0 0 1"/>
   </joint>
 
-  <!-- ── Rotor 1: +y ─────────────────────────────────────────── -->
+  <!-- ── Rotor 1: +y (CW) ────────────────────────────────────── -->
   <link name="rotor_1">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -72,7 +74,7 @@
     <axis xyz="0 0 1"/>
   </joint>
 
-  <!-- ── Rotor 2: -x ─────────────────────────────────────────── -->
+  <!-- ── Rotor 2: -x (CCW) ───────────────────────────────────── -->
   <link name="rotor_2">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -93,7 +95,7 @@
     <axis xyz="0 0 1"/>
   </joint>
 
-  <!-- ── Rotor 3: -y ─────────────────────────────────────────── -->
+  <!-- ── Rotor 3: -y (CW) ────────────────────────────────────── -->
   <link name="rotor_3">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
