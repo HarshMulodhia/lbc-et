@@ -3,6 +3,8 @@
      Base inertial parameters are aligned with VehicleConfig true parameters at runtime.
      Rotor links are visual placeholders; control allocation is handled in
      src/sim/pybullet_backend.py and aggregate force/torque are applied at the base.
+     Spin-direction labels follow the same yaw-sign convention used there:
+     rotor drag signs [+, -, +, -] for rotors [0, 1, 2, 3].
      docs/05_pybullet_simulation.md §2.1 -->
 <robot name="quadrotor_heavy_duty">
 

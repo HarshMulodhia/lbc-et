@@ -90,6 +90,8 @@ class QuadrotorPyBullet:
         # rows: [F_total, τ_x, τ_y, τ_z] in terms of rotor thrusts F_i
         # Note: URDF rotor links are visual; aggregate thrust/torque are
         # applied to the base body in this backend.
+        # Rotor index convention:
+        #   F0: +x (CCW), F1: +y (CW), F2: -x (CCW), F3: -y (CW)
         l = vehicle.arm_length_m
         k_t = vehicle.k_thrust
         k_q = vehicle.k_torque
