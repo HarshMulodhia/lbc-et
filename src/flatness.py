@@ -156,7 +156,6 @@ def figure8_reference(
         # ddpsi/dt via quotient rule
         num = xd * ydd - yd * xdd
         dnum = xd * yddd - yd * xddd + xdd * ydd - ydd * xdd
-        dnum = xdd * ydd - ydd * xdd + xd * yddd - yd * xddd
         ddenom = 2.0 * (xd * xdd + yd * ydd)
         ddpsi_d = float((dnum * denom - num * ddenom) / (denom ** 2))
 
