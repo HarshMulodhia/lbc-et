@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+_MIN_ACCEL_DENOMINATOR = 1e-6
+
 
 @dataclass
 class PayloadAwareController:
@@ -47,7 +49,11 @@ class PayloadAwareController:
         thrust_n = self._estimated_mass_kg * (self.gravity_mps2 + desired_accel)
         thrust_n = max(0.0, thrust_n)
 
-        inferred_mass = thrust_n / max(self.gravity_mps2 + measured_accel_mps2, 1e-6)
+        accel_balance = self.gravity_mps2 + measured_accel_mps2
+        if accel_balance <= _MIN_ACCEL_DENOMINATOR:
+            inferred_mass = self._estimated_mass_kg
+        else:
+            inferred_mass = thrust_n / accel_balance
         mass_error = inferred_mass - self._estimated_mass_kg
         self._estimated_mass_kg += self.adaptation_rate * mass_error * dt_s
         self._estimated_mass_kg = min(

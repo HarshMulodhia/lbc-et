@@ -21,8 +21,9 @@ class PayloadAwareControllerTests(unittest.TestCase):
     def test_mass_estimate_increases_when_payload_added(self):
         controller = PayloadAwareController(base_mass_kg=1.0, adaptation_rate=5.0)
         actual_mass = 1.6
+        iterations = 120  # 120 control + 120 measurement updates at 50 Hz.
 
-        for _ in range(120):
+        for _ in range(iterations):
             thrust = controller.update(
                 desired_altitude_m=0.0,
                 desired_velocity_mps=0.0,
