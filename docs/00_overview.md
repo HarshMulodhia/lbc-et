@@ -6,7 +6,7 @@ Design, analyse, and simulate a quadrotor controller that tracks smooth 3D traje
 
 | Property | Role |
 |---|---|
-| **Differential Flatness** | Converts flat outputs \(\sigma=(x,y,z,\psi)^\top\) into feedforward \((T_{ff}, R_d, \Omega_d, \dot\Omega_d)\). |
+| **Differential Flatness** | Converts flat outputs $$\sigma=(x,y,z,\psi)^\top$$ into feedforward $$(T_{ff}, R_d, \Omega_d, \dot\Omega_d)$$. |
 | **MRAC + Robust Modifications** | Adapts inverse mass/inertia online and keeps estimates bounded under disturbance. |
 
 ---
@@ -22,7 +22,7 @@ Design, analyse, and simulate a quadrotor controller that tracks smooth 3D traje
   - inner rotational loop for torque command
 - Robust options in adaptation:
   - dead-zone
-  - \(\sigma\)-modification
+  - $$\sigma$$-modification
   - projection bounds
 - Automated scenario sweeps and plot generation to `plots/`.
 
