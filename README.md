@@ -86,7 +86,7 @@ tests/
   test_flatness.py
   test_scenarios.py
 assets/
-  quadrotor.urdf    – minimal quadrotor URDF for PyBullet
+  quadrotor.urdf    – heavy-duty quadrotor URDF for PyBullet
 main.py             – legacy single-file script (unchanged)
 ```
 

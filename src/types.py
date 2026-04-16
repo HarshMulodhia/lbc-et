@@ -60,18 +60,18 @@ class AdaptiveState:
 @dataclass
 class VehicleConfig:
     """Plant parameters (docs/04_integration_design.md §8)."""
-    mass_kg: float = 1.50
+    mass_kg: float = 3.20
     inertia_kgm2: NDArray = field(
-        default_factory=lambda: np.array([0.028, 0.030, 0.045])
+        default_factory=lambda: np.array([0.090, 0.095, 0.160])
     )
-    arm_length_m: float = 0.17
+    arm_length_m: float = 0.30
     k_thrust: float = 3.16e-10
     k_torque: float = 7.94e-12
     max_rotor_speed_rads: float = 2618.0
     # True (unknown) plant parameters
-    true_mass_kg: float = 1.85
+    true_mass_kg: float = 3.65
     true_inertia_kgm2: NDArray = field(
-        default_factory=lambda: np.array([0.032, 0.034, 0.055])
+        default_factory=lambda: np.array([0.105, 0.112, 0.185])
     )
 
 

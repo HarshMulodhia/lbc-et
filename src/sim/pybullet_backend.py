@@ -55,8 +55,9 @@ class MotorModel:
 class QuadrotorPyBullet:
     """PyBullet-based quadrotor plant.
 
-    Loads assets/quadrotor.urdf, applies T_cmd / tau_cmd as external
-    force/torque at dt_sim resolution (default 1 kHz).
+    Loads assets/quadrotor.urdf (heavy-duty platform), applies T_cmd /
+    tau_cmd as external force/torque at dt_sim resolution (default 1 kHz).
+    Base mass/inertia are aligned with vehicle.true_* parameters at connect().
 
     Parameters
     ----------
@@ -126,6 +127,13 @@ class QuadrotorPyBullet:
         self._body_id = pb.loadURDF(
             str(self._urdf_path),
             basePosition=[0.0, 0.0, 1.5],
+            physicsClientId=self._client,
+        )
+        pb.changeDynamics(
+            self._body_id,
+            -1,
+            mass=float(self.vehicle.true_mass_kg),
+            localInertiaDiagonal=self.vehicle.true_inertia_kgm2.tolist(),
             physicsClientId=self._client,
         )
 
