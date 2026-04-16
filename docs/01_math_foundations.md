@@ -40,7 +40,7 @@ v_W = R · v_B
 | **v** = **ṗ** | m/s | CoM velocity in W |
 | **a** = **v̇** | m/s² | CoM acceleration in W |
 | ***R*** | — | Rotation matrix, B → W, ***R*** ∈ SO(3) |
-| **Ω** = (p, q, r)ᵀ | rad/s | Angular velocity expressed in B |
+| **Ω** = (Ω_x, Ω_y, Ω_z)ᵀ | rad/s | Angular velocity expressed in B (equivalently p, q, r) |
 | **ω** = ***R*****Ω** | rad/s | Angular velocity expressed in W |
 | Φ = (φ, θ, ψ)ᵀ | rad | Roll-pitch-yaw (ZYX Euler angles) |
 | *m* | kg | Total mass (nominal + payload) |
@@ -133,13 +133,13 @@ J · Ω̇ = −Ω × (J · Ω) + τ                                  (3)
 For a symmetric quadrotor (***J*** = diag(*J_xx*, *J_yy*, *J_zz*)):
 
 ```
-J_xx · ṗ  =  (J_yy − J_zz) · q · r  +  τ_φ
-J_yy · q̇  =  (J_zz − J_xx) · p · r  +  τ_θ
-J_zz · ṙ  =  (J_xx − J_yy) · p · q  +  τ_ψ
+J_xx · Ω̇_x  =  (J_yy − J_zz) · Ω_y · Ω_z  +  τ_φ
+J_yy · Ω̇_y  =  (J_zz − J_xx) · Ω_x · Ω_z  +  τ_θ
+J_zz · Ω̇_z  =  (J_xx − J_yy) · Ω_x · Ω_y  +  τ_ψ
 ```
 
-where *p*, *q*, *r* are roll, pitch, yaw angular rates in B (not to be confused with
-position; context resolves the ambiguity—in the rotational equations use **Ω** components).
+where (Ω_x, Ω_y, Ω_z) are the roll, pitch, yaw angular rates in B (often denoted
+(*p*, *q*, *r*) in flight-dynamics literature).
 
 ### 3.3 Kinematics: SO(3) Evolution
 
@@ -150,9 +150,9 @@ position; context resolves the ambiguity—in the rotational equations use **Ω*
 where [**Ω**]× is the skew-symmetric cross-product matrix:
 
 ```
-        ⎡ 0  −r   q ⎤
-[Ω]×  = ⎢ r   0  −p ⎥
-        ⎣−q   p   0 ⎦
+        ⎡   0   −Ω_z   Ω_y ⎤
+[Ω]×  = ⎢  Ω_z   0    −Ω_x ⎥
+        ⎣ −Ω_y  Ω_x    0   ⎦
 ```
 
 ### 3.4 Full State Vector
