@@ -1,0 +1,640 @@
+\documentclass[12pt,a4paper]{article}
+
+% Packages
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{subcaption}
+\usepackage{bm}
+\usepackage{fancyhdr}
+
+% Page geometry
+\geometry{margin=1in}
+
+% Hyperref setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\begin{document}
+
+
+% Title Page
+\title{\textbf{ELL8101A: Learning Based Control \\ Assignment 1}}
+\author{Harsh, 2025JRB2049}
+\maketitle
+
+%==============================================================================
+% SECTION 1: PROBLEM 1 - MRAC WITHOUT DISTURBANCE
+%==============================================================================
+\section{Problem 1: MRAC Design Without Disturbance}
+
+\subsection{Plant and Reference Model}
+
+\subsubsection{Plant Model}
+The delta-wing aircraft roll dynamics are described by the following nonlinear state-space model:
+\begin{align}
+    \dot{\phi} &= p \nonumber\\
+    \dot{p} &= \theta_1 \phi + \theta_2 p + (\theta_3 |\phi| + \theta_4 |p|) p + \theta_5 \phi^3 + \theta_6 \delta_a \label{eq:plant}
+\end{align}
+where:
+\begin{itemize}
+    \item $\phi$ is the roll angle (rad)
+    \item $p$ is the roll rate (rad/s)
+    \item $\delta_a$ is the differential aileron input (rad)
+    \item $\theta = [\theta_1, \theta_2, \theta_3, \theta_4, \theta_5, \theta_6]^T$ are the unknown constant plant parameters
+\end{itemize}
+
+The true parameter values are:
+\[
+    \theta_1 = -0.018,\quad \theta_2 = 0.015,\quad \theta_3 = -0.062,\quad
+    \theta_4 = 0.009,\quad \theta_5 = 0.021,\quad \theta_6 = 0.75.
+\]
+
+We separate the linear and nonlinear parts and write the system in vector-matrix form:
+\begin{equation}
+    \underbrace{\begin{bmatrix} \dot{\phi} \\ \dot{p} \end{bmatrix}}_{\dot{x}} =
+    \underbrace{\begin{bmatrix} 0 & 1 \\ \theta_1 & \theta_2 \end{bmatrix}}_{A}
+    \underbrace{\begin{bmatrix} \phi \\ p \end{bmatrix}}_{x} +
+    \begin{bmatrix} 0 \\ 1 \end{bmatrix}
+    \Big( \theta_6 \delta_a + \theta_3 |\phi|p + \theta_4 |p|p + \theta_5 \phi^3 \Big) \nonumber
+\end{equation}
+
+Factoring out the control effectiveness $\theta_6$ from the input channel:
+\begin{equation}
+    \dot{x} = A x +
+    \underbrace{\begin{bmatrix} 0 \\ 1 \end{bmatrix}}_{B}
+    \underbrace{\theta_6}_{\Lambda}
+    \Bigg( \underbrace{\delta_a}_{u} +
+    \underbrace{\frac{1}{\theta_6} \Big( \theta_3 |\phi|p + \theta_4 |p|p + \theta_5 \phi^3 \Big)}_{f(x)}
+    \Bigg)
+\end{equation}
+
+The uncertain nonlinear function $f(x)$ is linearly parameterised:
+\begin{equation}
+    f(x) = \Theta^T \Phi(x), \qquad
+    \Theta^T = \frac{1}{\theta_6}\begin{bmatrix} \theta_3 & \theta_4 & \theta_5 \end{bmatrix},
+    \qquad
+    \Phi(x) = \begin{bmatrix} |\phi|\,p \\ |p|\,p \\ \phi^3 \end{bmatrix}
+\end{equation}
+
+giving the compact matched-uncertainty plant form:
+\begin{equation}
+    \dot{x} = Ax + B\Lambda\bigl(u + \Theta^T\Phi(x)\bigr)
+    \label{eq:plant_compact}
+\end{equation}
+
+\subsubsection{Reference Model}
+The desired closed-loop response is specified by the second-order transfer function:
+\begin{equation}
+    \frac{\phi_m}{\phi_{\text{cmd}}} = \frac{\omega_n^2}{s^2 + 2\zeta\omega_n s + \omega_n^2},
+    \qquad \omega_n = 1\ \text{rad/s},\quad \zeta = 0.7.
+\end{equation}
+
+In state-space form:
+\begin{align}
+    \dot{\phi}_m &= p_m \nonumber\\
+    \dot{p}_m &= -\omega_n^2 \phi_m - 2\zeta\omega_n p_m + \omega_n^2 r \label{eq:ref}
+\end{align}
+where $r = \phi_{\text{cmd}} = 0.18\sin(t)$ rad is the reference command.
+
+with $x_m = [\phi_m,\, p_m]^T$:
+\begin{equation}
+    \underbrace{\begin{bmatrix} \dot{\phi}_m \\ \dot{p}_m \end{bmatrix}}_{\dot{x}_m} =
+    \underbrace{\begin{bmatrix} 0 & 1 \\ -\omega_n^2 & -2\zeta\omega_n \end{bmatrix}}_{A_m}
+    \underbrace{\begin{bmatrix} \phi_m \\ p_m \end{bmatrix}}_{x_m} +
+    \underbrace{\begin{bmatrix} 0 \\ \omega_n^2 \end{bmatrix}}_{B_m} r,
+    \qquad \dot{x}_m = A_m x_m + B_m r
+    \label{eq:refmodel}
+\end{equation}
+
+where $r = \phi_{\text{cmd}}$ is the reference command signal.
+
+\subsection{Control Law Design}
+For direct MRAC, we choose the adaptive control law as
+\begin{equation}
+    u = \hat{K}_x^T x + \hat{K}_r r - \hat{\Theta}^T \Phi(x).
+\end{equation}
+Substituting this control law into the plant dynamics gives
+\begin{align}
+    \dot{x}
+    &= Ax + B\Lambda \left(\hat{K}_x^T x + \hat{K}_r r - \hat{\Theta}^T\Phi(x) + \Theta^T\Phi(x)\right) \nonumber\\
+    &= Ax + B\Lambda \hat{K}_x^T x + B\Lambda \hat{K}_r r + B\Lambda (\Theta - \hat{\Theta})^T \Phi(x).
+\end{align}
+
+Let us define the parameter estimation errors as the difference between the true parameters and their estimates:
+\begin{equation}
+    \tilde{K}_x = K_x - \hat{K}_x, \qquad \tilde{K}_r = K_r - \hat{K}_r, \qquad \tilde{\Theta} = \Theta - \hat{\Theta}.
+\end{equation}
+
+Substituting $\tilde{\Theta}$ into the plant dynamics yields:
+\begin{equation}
+    \dot{x} = Ax + B\Lambda \hat{K}_x^T x + B\Lambda \hat{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x).
+\end{equation}
+
+Define the tracking error as:
+\begin{equation}
+    e = \begin{bmatrix} e_1 \\ e_2 \end{bmatrix} = \begin{bmatrix} \phi - \phi_m \\ p - p_m \end{bmatrix} = x - x_m \nonumber
+\end{equation}
+
+In matrix form, the tracking error dynamics can be written as:
+\begin{align}
+    \dot{e}
+    &= \dot{x} - \dot{x}_m \nonumber\\
+    &= Ax + B\Lambda \hat{K}_x^T x + B\Lambda \hat{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x) - (A_m x_m + B_m r).
+\end{align}
+
+Now, rewrite the estimated gains in terms of the ideal gains and the estimation errors ($\hat{K}_x = K_x - \tilde{K}_x$ and $\hat{K}_r = K_r - \tilde{K}_r$):
+\begin{align}
+    \dot{e}
+    &= Ax + B\Lambda (K_x - \tilde{K}_x)^T x + B\Lambda (K_r - \tilde{K}_r) r + B\Lambda \tilde{\Theta}^T \Phi(x) - A_m x_m - B_m r \nonumber\\
+    &= (A + B\Lambda K_x^T)x - B\Lambda \tilde{K}_x^T x + B\Lambda K_r r - B\Lambda \tilde{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x) - A_m x_m - B_m r. \nonumber
+\end{align}
+
+Adding and subtracting $A_m x$, we get:
+\begin{align}
+    \dot{e}
+    &= A_m(x - x_m) + (A + B\Lambda K_x^T - A_m)x + (B\Lambda K_r - B_m)r \nonumber\\
+    &- B\Lambda \tilde{K}_x^T x - B\Lambda \tilde{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x) \nonumber\\
+    &= A_m e + (A + B\Lambda K_x^T - A_m)x + (B\Lambda K_r - B_m)r - B\Lambda \tilde{K}_x^T x - B\Lambda \tilde{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x). \nonumber
+\end{align}
+
+For ideal feedback gains ($K_x, K_r$) to achieve global uniform asymptotic stability of $e(t)$ ($e(t) \rightarrow 0$ as $ t \rightarrow \infty$), the following matching conditions must hold:
+\begin{equation}
+    A + B\Lambda K_x^T = A_m, \qquad B\Lambda K_r = B_m.
+    \label{eq:matching}
+\end{equation}
+
+By applying these matching conditions, the terms in the parentheses cancel out, and the error dynamics reduce to:
+\begin{align}
+    \dot{e}
+    &= A_m e - B\Lambda \tilde{K}_x^T x - B\Lambda \tilde{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x).
+    \label{eq:error_dyn}
+\end{align}
+
+For the present system, the matrices are defined as:
+\begin{equation}
+    A = \begin{bmatrix}
+        0 & 1 \\
+        \theta_1 & \theta_2
+    \end{bmatrix},
+    \qquad
+    B = \begin{bmatrix}
+        0 \\
+        1
+    \end{bmatrix},
+    \qquad
+    \Lambda = \theta_6,
+\end{equation}
+and the reference model matrices are:
+\begin{equation}
+    A_m =
+    \begin{bmatrix}
+        0 & 1 \\
+        -\omega_n^2 & -2\zeta\omega_n
+    \end{bmatrix},
+    \qquad
+    B_m =
+    \begin{bmatrix}
+        0 \\
+        \omega_n^2
+    \end{bmatrix}.
+\end{equation}
+
+Therefore, the matching equations become:
+\begin{equation}
+    \begin{bmatrix}
+        0 & 1 \\
+        \theta_1 & \theta_2
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+        0 \\
+        1
+    \end{bmatrix}
+    \theta_6 \begin{bmatrix} K_{x1} & K_{x2} \end{bmatrix}
+    =
+    \begin{bmatrix}
+        0 & 1 \\
+        -\omega_n^2 & -2\zeta\omega_n
+    \end{bmatrix}, \nonumber
+\end{equation}
+and
+\begin{equation}
+    \begin{bmatrix}
+        0 \\
+        1
+    \end{bmatrix}
+    \theta_6 K_r
+    =
+    \begin{bmatrix}
+        0 \\
+        \omega_n^2
+    \end{bmatrix}. \nonumber
+\end{equation}
+
+Solving these equations yields the ideal gains:
+\begin{equation}
+    K_x^T
+    =
+    -\frac{1}{\theta_6}
+    \begin{bmatrix}
+        \omega_n^2 + \theta_1 & 2\zeta\omega_n + \theta_2
+    \end{bmatrix},
+    \qquad
+    K_r = \frac{\omega_n^2}{\theta_6}.
+\end{equation}
+
+For $\omega_n = 1$, $\zeta = 0.7$, and the given plant parameters $\theta_1 = -0.018$, $\theta_2 = 0.015$, $\theta_6 = 0.75$, the ideal gains are calculated as:
+\begin{equation}
+    K_x =
+    \begin{bmatrix}
+        -1.3093 \\
+        -1.8867
+    \end{bmatrix},
+    \qquad
+    K_r = 1.3333.
+\end{equation}
+
+\subsection{Lyapunov Stability and Adaptive Update Laws}
+To derive the parameter update laws and prove closed-loop stability, we define a positive-definite Lyapunov function candidate:
+\begin{equation}
+    V = \frac{1}{2}\left[e^T P e + \text{tr}(\tilde{K}_x^T \Gamma_x^{-1} \tilde{K}_x |\Lambda|) + \text{tr}(\tilde{K}_r \Gamma_r^{-1} \tilde{K}_r |\Lambda|) + \text{tr}(\tilde{\Theta}^T \Gamma_\Theta^{-1} \tilde{\Theta} |\Lambda|)\right]
+\end{equation}
+where $P = P^T > 0$ solves the Algebraic Lyapunov Equation (ALE) $A_m^T P + P A_m = -Q$ for a chosen symmetric positive-definite matrix $Q$. The terms $\Gamma_x, \Gamma_r, \Gamma_\Theta$ are symmetric positive-definite adaptation rate matrices.
+
+Taking the time derivative of $V$ along the system trajectories yields:
+\begin{equation}
+    \dot{V} = \frac{1}{2}\left[\dot{e}^T P e + e^T P \dot{e}\right] + |\Lambda| \text{tr}(\tilde{K}_x^T \Gamma_x^{-1} \dot{\tilde{K}}_x +  \tilde{K}_r \Gamma_r^{-1} \dot{\tilde{K}}_r + \tilde{\Theta}^T \Gamma_\Theta^{-1} \dot{\tilde{\Theta}})\nonumber
+\end{equation}
+
+Since the ideal parameters are constant ($\dot{K}_x = 0, \dot{K}_r = 0, \dot{\Theta} = 0$), the time derivatives of the estimation errors are simply $\dot{\tilde{K}}_x = -\dot{\hat{K}}_x$, $\dot{\tilde{K}}_r = -\dot{\hat{K}}_r$, and $\dot{\tilde{\Theta}} = -\dot{\hat{\Theta}}$. Substituting these and the previously derived error dynamics into $\dot{V}$ gives:
+\begin{align}
+    \dot{V} =& \frac{1}{2}\Big[ e^T (A_m^T P + P A_m) e + e^T P \left( -B\Lambda \tilde{K}_x^T x - B\Lambda \tilde{K}_r r + B\Lambda \tilde{\Theta}^T \Phi(x) \right) \nonumber \\
+    & - \left( x^T\tilde{K}_x\Lambda B^T + r^T \tilde{K}_r\Lambda B^T - \Phi^T(x) \tilde{\Theta} \Lambda B^T \right) P e \Big] \nonumber \\
+    &- |\Lambda| \text{tr}(\tilde{K}_x^T \Gamma_x^{-1} \dot{\hat{K}}_x +  \tilde{K}_r \Gamma_r^{-1} \dot{\hat{K}}_r + \tilde{\Theta}^T \Gamma_\Theta^{-1} \dot{\hat{\Theta}})\nonumber
+\end{align}
+
+Since the scalar terms in the cross-multiplication are equal to their transposes (i.e., $x^T\tilde{K}_x\Lambda B^T P e = e^T P B \Lambda \tilde{K}_x^T x$), they sum together and cancel the $\frac{1}{2}$ multiplier. Applying the Algebraic Lyapunov Equation $A_m^T P + P A_m = -Q$ and substituting $\Lambda = |\Lambda|\text{sgn}(\Lambda)$, the derivative simplifies to:
+\begin{align}
+    \dot{V} =& -\frac{1}{2} e^T Q e - e^T P B |\Lambda|\text{sgn}(\Lambda) \tilde{K}_x^T x - e^T P B |\Lambda|\text{sgn}(\Lambda) \tilde{K}_r r + e^T P B |\Lambda|\text{sgn}(\Lambda) \tilde{\Theta}^T \Phi(x) \nonumber \\
+    &- |\Lambda| \text{tr}(\tilde{K}_x^T \Gamma_x^{-1} \dot{\hat{K}}_x + \tilde{K}_r \Gamma_r^{-1} \dot{\hat{K}}_r + \tilde{\Theta}^T \Gamma_\Theta^{-1} \dot{\hat{\Theta}}) \nonumber
+\end{align}
+
+Using the cyclic property of the trace operator, $a^T b = \text{tr}(b a^T)$ for vectors, we can rewrite the scalar error terms as traces and group them with the adaptation terms:
+\begin{align}
+    \dot{V} = -\frac{1}{2} e^T Q e &- |\Lambda| \text{tr} \left[
+    \tilde{K}_x^T \left( \text{sgn}(\Lambda) x e^T P B + \Gamma_x^{-1} \dot{\hat{K}}_x \right) \right. \nonumber \\
+    &+ \tilde{K}_r \left( \text{sgn}(\Lambda) r e^T P B + \Gamma_r^{-1} \dot{\hat{K}}_r \right) \nonumber \\
+    &\left. + \tilde{\Theta}^T \left( -\text{sgn}(\Lambda) \Phi(x) e^T P B + \Gamma_\Theta^{-1} \dot{\hat{\Theta}} \right) \right] \label{eq:ld-result}
+\end{align}
+Here, $e^T P B$ is a scalar.
+
+To ensure $\dot{V} \leq 0$, we must force the bracketed terms to be zero.Hence, the parameter update laws are chosen as:
+\begin{align}
+    \dot{\hat{K}}_x &= -\Gamma_x \text{sgn}(\Lambda) x e^T P B \nonumber\\
+    \dot{\hat{K}}_r &= -\Gamma_r \text{sgn}(\Lambda) r e^T P B \nonumber\\
+    \dot{\hat{\Theta}} &= \Gamma_\Theta \text{sgn}(\Lambda) \Phi(x) e^T P B \label{eq:update_param}
+\end{align}
+Also the control effectiveness $\Lambda = \theta_6 = 0.75 > 0$ (so $\text{sgn}(\Lambda) = +1$)
+
+Substituting these update laws \eqref{eq:update_param} back into the Lyapunov derivative results \eqref{eq:ld-result} in the exact cancellation of all parameter estimation errors, leaving:
+\begin{equation}
+    \dot{V} = -\frac{1}{2} e^T Q e \leq 0
+\end{equation}
+
+Since $V > 0$ is positive-definite and $\dot{V} \leq 0$ is negative semi-definite, the closed-loop system is uniformly stable. This ensures that all signals, including the tracking error $e(t)$ and the parameter estimates $\hat{K}_x, \hat{K}_r, \hat{\Theta}$, remain uniformly bounded. Furthermore, because $\dot{V}$ is bounded and uniformly continuous, applying Barbalat's Lemma allows us to conclude that the tracking error asymptotically converges to zero:
+\begin{equation}
+    \lim_{t \to \infty} e(t) = 0.
+\end{equation}
+
+%------------------------------------------------------------------------------
+\subsection{Simulation Results: Problem 1(b)}
+%------------------------------------------------------------------------------
+
+The MRAC is simulated with reference command $\phi_{\text{cmd}} = 0.18\sin(t)$ rad,
+adaptation gain $\Gamma_x = \Gamma_r = \Gamma_\Theta = 100\,I$, time step $\Delta t = 0.01\,$s,
+and simulation horizon $T = 150\,$s.
+All parameter estimates are initialised at zero.
+
+Figure~\ref{fig:q1b} shows the tracking of $\phi(t)$ against the reference $\phi_m(t)$,
+the roll-angle tracking error $e(t)=\phi-\phi_m$, the total parameter estimation error norm
+$\|\tilde\theta\|$, and the differential aileron input $\delta_a(t)$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q1b_mrac.pdf}
+    \caption{Problem 1(b): MRAC simulation results ($\phi_{\text{cmd}}=0.18\sin t$, $\Gamma=100$).
+             From top to bottom: roll angle tracking, tracking error $e$,
+             parameter estimation error norm, and aileron input $\delta_a$.}
+    \label{fig:q1b}
+\end{figure}
+
+The controller drives the tracking error to near-zero within the first few oscillation cycles.
+The parameter estimates converge towards their ideal values, and the aileron command remains
+well within its saturation limits ($|\delta_a|\le 10\,$rad).
+We assumed 
+\begin{equation}
+Q =
+\begin{bmatrix}
+1 & 0 \\
+0 & 10
+\end{bmatrix}.
+\end{equation}
+
+%------------------------------------------------------------------------------
+\subsection{Simulation Results: Problem 1(c) -- Effect of Adaptation Gain}
+%------------------------------------------------------------------------------
+
+To study the effect of the adaptation gain, six simulations are run with
+$\Gamma \in \{1,\,5,\,20,\,50,\,100,\,150\}$ (scalar multiplier applied identically to
+$\Gamma_x$, $\Gamma_r$, and $\Gamma_\Theta$). The results are overlaid in
+Figure~\ref{fig:q1c}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q1c_gain_comparison.pdf}
+    \caption{Problem 1(c): effect of adaptation gain $\Gamma$ on tracking error,
+             parameter estimation error, and aileron input.
+             Each curve corresponds to a different gain value.}
+    \label{fig:q1c}
+\end{figure}
+
+\textbf{Observations:}
+\begin{itemize}
+    \item \emph{Low gain ($\Gamma=1$):} Slow parameter convergence; large initial tracking error
+          that decays sluggishly. The aileron input is smooth but persistently non-zero for
+          longer.
+    \item \emph{Moderate gain ($\Gamma=20$):} Good balance between convergence speed and
+          transient behaviour. Tracking error settles within a few seconds.
+    \item \emph{High gain ($\Gamma=50$, $100$, $150$):} Fast initial error reduction, but the aileron
+          input exhibits high-frequency oscillations (high-gain chatter). Very high gains
+          can excite unmodelled dynamics in practice and may lead to numerical stiffness.
+    \item In all cases the tracking error ultimately converges to zero, consistent with the
+          Lyapunov stability proof; only the transient speed differs.
+\end{itemize}
+
+%==============================================================================
+% SECTION 2: PROBLEM 2 - MRAC UNDER ADDITIVE DISTURBANCE
+%==============================================================================
+\section{Problem 2: MRAC Under Additive Disturbance}
+
+\subsection{Modified Plant Model}
+
+The plant now includes a bounded additive disturbance $d(t)$ with $|d(t)|\le\bar d$:
+\begin{align}
+    \dot{\phi} &= p \nonumber \\
+    \dot{p}    &= \theta_1\phi + \theta_2 p
+                + (\theta_3|\phi|+\theta_4|p|)p
+                + \theta_5\phi^3 + \theta_6\delta_a + d(t).
+\end{align}
+
+In compact form:
+\begin{equation}
+    \dot{x} = Ax + B\Lambda\bigl(u+\Theta^T\Phi(x)\bigr) + Bd(t).
+\end{equation}
+
+The error dynamics become:
+\begin{align}
+    \dot{e} = A_m e
+            - B\Lambda\tilde{K}_x^T x
+            - B\Lambda\tilde{K}_r r
+            + B\Lambda\tilde{\Theta}^T\Phi(x)
+            + Bd(t).
+    \label{eq:error_dyn_dist}
+\end{align}
+
+\subsection{Effect of Disturbance: Parameter Drift}
+
+With the baseline (non-robust) update laws \eqref{eq:update_param},
+the disturbance injects persistent excitation into the parameter update equations via the
+$e^T PB$ term.  Even though $e$ may remain bounded, the parameter estimates
+$\hat{K}_x$, $\hat{K}_r$, $\hat{\Theta}$ can drift unboundedly, a phenomenon known as
+\emph{parameter drift}.
+
+The disturbance used in simulation is:
+\begin{equation}
+    d(t) = 0.5\sin(2t) + 0.1, \qquad |d(t)| \le \bar d = 0.6.
+\end{equation}
+
+\subsection{Robust Modifications to Update Laws}
+
+\subsubsection{Dead-Zone Modification}
+Adaptation is suspended when the tracking error is within an $\varepsilon$-ball
+(chosen slightly larger than the disturbance-induced steady-state error):
+\begin{equation}
+    \dot{\hat{K}}_x = \begin{cases}
+        -\Gamma_x\operatorname{sgn}(\Lambda)\,x\,e^TPB & \|e\|>\varepsilon \\
+        0 & \|e\|\le\varepsilon
+    \end{cases},
+\end{equation}
+and analogously for $\dot{\hat{K}}_r$ and $\dot{\hat{\Theta}}$.
+
+\textbf{Assumption:} $\varepsilon$ is chosen such that $\varepsilon \ge c\bar d$ for some
+design constant $c>0$ that depends on $P$, $B$, and the adaptation gains.  This ensures
+that adaptation only occurs when the error exceeds the noise floor induced by the disturbance.
+
+\subsubsection{\texorpdfstring{$\sigma$}{sigma}-Modification}
+A leakage term proportional to the current parameter estimate is added:
+\begin{align}
+    \dot{\hat{K}}_x     &= -\Gamma_x    \operatorname{sgn}(\Lambda)\,x\,e^TPB
+                            - \sigma\,\Gamma_x\hat{K}_x, \\
+    \dot{\hat{K}}_r     &= -\Gamma_r    \operatorname{sgn}(\Lambda)\,r\,e^TPB
+                            - \sigma\,\Gamma_r\hat{K}_r, \\
+    \dot{\hat{\Theta}}  &= \phantom{-}\Gamma_\Theta\operatorname{sgn}(\Lambda)\,\Phi(x)\,e^TPB
+                            - \sigma\,\Gamma_\Theta\hat{\Theta}.
+\end{align}
+
+The $\sigma$-term pulls the estimates towards zero, preventing unbounded drift at the cost
+of a small (bounded) steady-state parameter error.
+
+\subsection{Simulation Results}
+
+All simulations use $\Gamma=100$, $\Delta t=0.001\,$s, $T=150\,$s.
+
+\subsubsection{Problem 2(a): Parameter Drift}
+
+Figure~\ref{fig:q2a} shows the baseline MRAC response under the disturbance with no
+robust modification.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2a_drift.pdf}
+    \caption{Problem 2(a): tracking error, parameter estimation error, and aileron input
+             under disturbance with no robust modification (parameter drift).}
+    \label{fig:q2a}
+\end{figure}
+
+The parameter estimation error grows over time while the tracking error remains bounded,
+illustrating the drift phenomenon.
+
+\subsubsection{Problem 2(c): Robust Methods with Disturbance}
+
+Figure~\ref{fig:q2c_dz} shows the dead-zone modification ($\varepsilon=0.3$) and
+Figure~\ref{fig:q2c_sigma} the $\sigma$-modification ($\sigma=0.01$).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2c_deadzone.pdf}
+    \caption{Problem 2(c): dead-zone modification ($\varepsilon=0.3$) under disturbance.}
+    \label{fig:q2c_dz}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2c_sigma.pdf}
+    \caption{Problem 2(c): $\sigma$-modification ($\sigma=0.01$) under disturbance.}
+    \label{fig:q2c_sigma}
+\end{figure}
+
+Figure~\ref{fig:q2_comp_dist} overlays all three cases to facilitate direct comparison.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2_comparison_disturbance.pdf}
+    \caption{Problem 2: comparison of drift (no robust mod), dead-zone, and
+             $\sigma$-modification under disturbance.}
+    \label{fig:q2_comp_dist}
+\end{figure}
+
+\subsubsection{Problem 2(d): Discussion}
+
+\begin{itemize}
+    \item \textbf{Parameter drift (no robust mod):} As shown in Figure~\ref{fig:q2a}, the
+          tracking error remains bounded (within $\approx 0.08$\,rad), but the parameter
+          estimation error norm grows continuously, reaching $\approx 35$ by $t=150$\,s.
+          The persistent disturbance $d(t)$ continuously biases the adaptation update laws
+          via the $e^TPB$ term, causing unbounded parameter drift even though the tracking
+          error appears bounded in the short term.
+    \item \textbf{Dead-zone ($\varepsilon=0.3$):} As shown in Figure~\ref{fig:q2c_dz},
+          adaptation is suspended whenever $\|e\|\le\varepsilon$.  This prevents drift: the
+          parameter estimation error norm stabilises in the range $4$--$10$.  The tracking
+          error is bounded within $\approx 0.025$--$0.1$\,rad.  The threshold $\varepsilon=0.3$
+          is chosen to comfortably exceed the disturbance-induced steady-state error floor,
+          providing a reliable margin against renewed drift.
+    \item \textbf{$\sigma$-modification ($\sigma=0.01$):} As shown in
+          Figure~\ref{fig:q2c_sigma}, the leakage term continuously pulls parameter estimates
+          towards zero, bounding the parameter error norm in the range $1$--$5$.  The
+          tracking error is bounded within $\approx 0.05$--$0.1$\,rad.  The steady-state
+          parameter error is $O(\sigma/\Gamma)=O(10^{-4})$ with $\sigma=0.01$ and
+          $\Gamma=100$, which is negligible.  Unlike the dead-zone, $\sigma$-mod adapts
+          continuously and therefore responds better to slowly varying parameter changes.
+    \item \textbf{Comparison:} The overlay in Figure~\ref{fig:q2_comp_dist} confirms that
+          both robust methods successfully bound the parameter estimation error and the
+          tracking error, whereas the baseline drifts unboundedly.  The $\sigma$-modification
+          achieves tighter parameter bounding ($\approx 1$--$5$) than the dead-zone
+          ($\approx 4$--$10$), while both provide similar tracking-error bounds under the
+          given disturbance.
+\end{itemize}
+
+\subsubsection{Problem 2(d): Dead-Zone Parameter Study}
+
+Figure~\ref{fig:q2d_dz} shows the effect of varying the dead-zone threshold
+$\varepsilon \in \{0.01,\,0.05,\,0.1,\,0.3,\,1\}$ under the same disturbance.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2d_deadzone_study.pdf}
+    \caption{Problem 2(d): dead-zone performance versus $\varepsilon$ under disturbance
+             ($\Gamma=100$, $d(t)=0.5\sin 2t+0.1$).}
+    \label{fig:q2d_dz}
+\end{figure}
+
+\textbf{Observations:}
+\begin{itemize}
+    \item \emph{Very small $\varepsilon$ (0.01, 0.05):} The dead-zone is almost never active,
+          so adaptation proceeds as in the unmodified case.  The parameter error norm grows
+          to $\approx 30$--$35$, essentially replicating the drift behaviour.  The tracking
+          error stays within $\pm 0.15$\,rad.
+    \item \emph{Moderate $\varepsilon$ (0.1, 0.3):} The dead-zone activates frequently,
+          halting adaptation when the error is within the noise floor.  The parameter error
+          norm stabilises at $\approx 10$--$20$ for $\varepsilon=0.1$ and at $\approx 5$--$10$
+          for $\varepsilon=0.3$, with tracking error bounded within $\pm 0.15$\,rad.
+    \item \emph{Large $\varepsilon$ (1):} Adaptation is almost always frozen, so the
+          parameter error stabilises quickly at a low value ($\lesssim 5$).  However,
+          the tracking error can be as large as $\pm 0.15$\,rad because the controller
+          rarely updates its estimates.
+    \item \emph{Trade-off:} A larger $\varepsilon$ yields better parameter stabilisation
+          at the expense of a larger admissible tracking-error bound.  The choice
+          $\varepsilon=0.3$ (used in Problem~2(c)) offers a good balance: the parameter
+          error is bounded and the tracking error remains small.
+\end{itemize}
+
+\subsubsection{Problem 2(d): \texorpdfstring{$\sigma$}{sigma}-Modification Parameter Study}
+
+Figure~\ref{fig:q2d_sigma} shows the effect of varying the leakage coefficient
+$\sigma \in \{0.01,\,0.05,\,0.1,\,0.5,\,1\}$ under the same disturbance.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2d_sigma_study.pdf}
+    \caption{Problem 2(d): $\sigma$-modification performance versus $\sigma$ under disturbance
+             ($\Gamma=100$, $d(t)=0.5\sin 2t+0.1$).}
+    \label{fig:q2d_sigma}
+\end{figure}
+
+\textbf{Observations:}
+\begin{itemize}
+    \item \emph{Small $\sigma$ (0.01):} The leakage is weak; parameter estimates converge
+          slowly but the tracking error remains small ($\lesssim 0.2$\,rad).  The parameter
+          error stabilises at $\approx 1.5$--$2$, demonstrating effective drift prevention
+          with minimal impact on tracking.
+    \item \emph{Moderate $\sigma$ (0.05, 0.1):} The parameter error stabilises more rapidly
+          at $\approx 1$--$2$, while the tracking error increases slightly to
+          $\approx 0.2$--$0.4$\,rad.
+    \item \emph{Large $\sigma$ (0.5, 1):} The strong leakage pulls estimates aggressively
+          towards zero, keeping the parameter error at $\approx 1$, but the tracking error
+          grows to $\approx 0.4$--$0.6$\,rad because the controller can no longer
+          compensate well for the plant nonlinearities.
+    \item \emph{Trade-off:} Larger $\sigma$ provides faster and tighter parameter bounding
+          at the cost of a larger steady-state tracking error.  The value $\sigma=0.01$
+          (used in Problem~2(c)) achieves the smallest tracking error while still preventing
+          unbounded drift.
+\end{itemize}
+
+\subsubsection{Problem 2(e): Disturbance-Free Comparison}
+
+Figure~\ref{fig:q2e} compares the baseline and both robust methods in the absence of
+disturbance ($d\equiv 0$), using dead-zone threshold $\varepsilon=0.03$ and
+$\sigma$-modification coefficient $\sigma=0.01$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{plots/q2e_nodisturbance_comparison.pdf}
+    \caption{Problem 2(e): comparison of baseline, dead-zone ($\varepsilon=0.03$), and
+             $\sigma$-modification ($\sigma=0.01$) in the disturbance-free case ($d=0$).}
+    \label{fig:q2e}
+\end{figure}
+
+\textbf{Observations:}
+\begin{itemize}
+    \item All three methods achieve very small tracking errors (within $\pm 0.03$\,rad)
+          and very small aileron commands (within $\pm 0.2$\,rad), confirming that none of
+          the robust modifications significantly degrades closed-loop performance when
+          there is no disturbance.
+    \item The baseline MRAC achieves the best parameter convergence, with the parameter
+          error norm decreasing steadily towards $\approx 1.0$, consistent with the
+          asymptotic stability proof.
+    \item The dead-zone ($\varepsilon=0.03$) freezes adaptation once $\|e\|$ falls below
+          the threshold.  Because $\varepsilon=0.03$ is very small relative to the initial
+          transient, the controller still converges, but the final parameter estimates may
+          be frozen slightly off the ideal values, leaving the parameter error norm at
+          $\approx 1.0$--$1.5$.
+    \item The $\sigma$-modification ($\sigma=0.01$) introduces a small but persistent
+          leakage that prevents full convergence to the ideal parameters, resulting in a
+          marginally higher parameter error ($\approx 1.5$--$2.5$) and a tiny residual
+          tracking error even at steady state.
+    \item Overall, in the disturbance-free case the baseline outperforms both robust
+          methods; however, as demonstrated in Problem~2(a)--(c), the baseline fails
+          under disturbance.  The $\sigma$-modification offers the best trade-off:
+          near-baseline tracking performance when undisturbed, and bounded parameter
+          drift when disturbed.
+\end{itemize}
+
+\end{document}
