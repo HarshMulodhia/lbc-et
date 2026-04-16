@@ -1,0 +1,117 @@
+<?xml version="1.0" ?>
+<!-- Minimal quadrotor URDF for PyBullet simulation.
+     Mass and inertia are overridden at runtime via VehicleConfig / changeDynamics.
+     docs/05_pybullet_simulation.md §2.1 -->
+<robot name="quadrotor">
+
+  <!-- ── Base link (main body) ─────────────────────────────── -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="1.50"/>
+      <inertia ixx="0.028" ixy="0.0" ixz="0.0"
+               iyy="0.030" iyz="0.0"
+               izz="0.045"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.34 0.34 0.06"/>
+      </geometry>
+      <material name="dark_grey">
+        <color rgba="0.2 0.2 0.2 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.34 0.34 0.06"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ── Rotor 0: +x+y ────────────────────────────────────── -->
+  <link name="rotor_0">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0"
+               iyy="1e-5" iyz="0" izz="2e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.10" length="0.005"/></geometry>
+      <material name="light_grey"><color rgba="0.7 0.7 0.7 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_0_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_0"/>
+    <origin xyz=" 0.17  0.17 0.02" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- ── Rotor 1: -x+y ────────────────────────────────────── -->
+  <link name="rotor_1">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0"
+               iyy="1e-5" iyz="0" izz="2e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.10" length="0.005"/></geometry>
+      <material name="light_grey"><color rgba="0.7 0.7 0.7 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_1_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_1"/>
+    <origin xyz="-0.17  0.17 0.02" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- ── Rotor 2: -x-y ────────────────────────────────────── -->
+  <link name="rotor_2">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0"
+               iyy="1e-5" iyz="0" izz="2e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.10" length="0.005"/></geometry>
+      <material name="light_grey"><color rgba="0.7 0.7 0.7 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_2_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_2"/>
+    <origin xyz="-0.17 -0.17 0.02" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- ── Rotor 3: +x-y ────────────────────────────────────── -->
+  <link name="rotor_3">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0"
+               iyy="1e-5" iyz="0" izz="2e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.10" length="0.005"/></geometry>
+      <material name="light_grey"><color rgba="0.7 0.7 0.7 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_3_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_3"/>
+    <origin xyz=" 0.17 -0.17 0.02" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+</robot>

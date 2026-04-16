@@ -1,6 +1,6 @@
 # LBC Assignment 1 - Quadrotor Differential Flatness + MRAC
 
-This repository now contains a single-file simulation (`main.py`) of a **6-DOF quadrotor** controller that combines:
+This repository contains a **modular simulation framework** for a **6-DOF quadrotor** controller that combines:
 
 1. **Differential flatness** feedforward from flat outputs $\sigma=(x,y,z,\psi)^\top$
 2. **MRAC** adaptation for payload-driven uncertainty in inverse mass and inverse inertia
@@ -48,38 +48,82 @@ with $$\mathbf R_d$$ constructed from $$\hat{\mathbf z}_{B,d}$$ and desired head
 ## Requirements
 
 - Python 3.9+
-- numpy
-- scipy
-- matplotlib
+- numpy, scipy, matplotlib
+- PyYAML (optional, for YAML config loading)
+- pybullet (optional, for the PyBullet backend)
 
-Install dependencies:
+Install core dependencies:
 
 ```bash
 pip install numpy scipy matplotlib
 ```
 
-## Run
+## Repository structure
 
-From repository root:
-
-```bash
-python main.py
+```
+src/
+  types.py          – shared dataclasses (FlatReference, VehicleState, …)
+  flatness.py       – flat_reference, figure8_reference, flatness_map
+  dynamics.py       – Euler ODE integrator (step_dynamics)
+  controllers.py    – TranslationalMRAC, RotationalMRAC
+  scenarios.py      – scenario registry (ScenarioID, get_scenario)
+  experiments.py    – run_experiment() simulation loop
+  plots.py          – all plotting functions
+  utils/
+    math_utils.py   – skew, vee, unit, orthonormalize
+    logger.py       – SimLogger
+    metrics.py      – position/attitude/adaptation/effort metrics
+  sim/
+    pybullet_backend.py  – QuadrotorPyBullet, MotorModel, PayloadMode
+    run_scenario.py      – CLI entry point
+    ode_backend.py       – stub (ODE logic is in experiments.py)
+config/
+  vehicle.yaml      – YAML configuration snapshot
+scripts/
+  run_all_scenarios.py  – batch runner for all paper benchmarks
+tests/
+  test_math_utils.py
+  test_flatness.py
+  test_scenarios.py
+assets/
+  quadrotor.urdf    – minimal quadrotor URDF for PyBullet
+main.py             – legacy single-file script (unchanged)
 ```
 
-The script runs baseline and robust scenarios and writes PDF plots to `plots/`:
+## Run a single scenario (CLI)
 
-- `q1b_mrac.pdf`
-- `q1c_gain_comparison.pdf`
-- `q2a_drift.pdf`
-- `q2c_deadzone.pdf`
-- `q2c_sigma.pdf`
-- `q2_comparison_disturbance.pdf`
-- `q2d_deadzone_study.pdf`
-- `q2d_sigma_study.pdf`
-- `q2e_nodisturbance_comparison.pdf`
+```bash
+# Scenario 0 – baseline sinusoid, no robust mod
+python -m src.sim.run_scenario --scenario 0
+
+# Scenario 4 – mass-step at hover, sigma-modification
+python -m src.sim.run_scenario --scenario 4 --robust sigma --param 0.03 \
+    --config config/vehicle.yaml --output results/
+
+# All scenarios
+python -m src.sim.run_scenario --scenario all
+```
+
+## Run all paper benchmarks
+
+```bash
+python scripts/run_all_scenarios.py --config config/vehicle.yaml --output_dir results/
+```
+
+## Run tests
+
+```bash
+python -m pytest tests/ -q
+```
+
+## Legacy single-file run
+
+```bash
+python main.py        # writes PDF plots to plots/
+```
 
 ## Key files
 
-- `main.py`: end-to-end flatness + MRAC simulation and plotting
+- `main.py`: original end-to-end flatness + MRAC simulation (unchanged)
 - `main.tex`: in-depth mathematical methods and control logic
-- `docs/`: supporting design, stability, and roadmap documentation
+- `docs/`: design, stability, and roadmap documentation

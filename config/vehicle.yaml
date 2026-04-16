@@ -1,0 +1,29 @@
+# Vehicle and controller configuration
+# docs/04_integration_design.md §8
+
+vehicle:
+  mass_kg: 1.50               # nominal mass [kg]
+  true_mass_kg: 1.85          # true plant mass (unknown to controller)
+  inertia_kgm2: [0.028, 0.030, 0.045]       # nominal diagonal inertia [kg m2]
+  true_inertia_kgm2: [0.032, 0.034, 0.055]  # true plant inertia
+  arm_length_m: 0.17
+  k_thrust: 3.16e-10
+  k_torque: 7.94e-12
+  max_rotor_speed_rads: 2618.0
+
+controller:
+  outer_bandwidth_rads: 1.8
+  damping_ratio: 0.85
+  inner_kR: [5.0, 5.0, 3.0]
+  inner_kOmega: [2.0, 2.0, 1.4]
+  gamma_T: 2.0
+  gamma_R: 1.0
+  theta_T_min: 0.3333    # = 1/3.0  kg^-1
+  theta_T_max: 1.4286    # = 1/0.7  kg^-1
+  theta_R_min: [14.286, 14.286, 10.0]   # = 1/[0.070, 0.070, 0.100]
+  theta_R_max: [100.0,  100.0,  66.667] # = 1/[0.010, 0.010, 0.015]
+
+simulation:
+  dt_s: 0.01
+  duration_s: 40.0
+  gravity_mps2: 9.81
