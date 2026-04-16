@@ -177,10 +177,10 @@ where **Θ̃**_R is the 3×3 matrix of rotational parameter errors.
 Choose the **Lyapunov function candidate**:
 
 ```
-V_T = ½ e_pᵀ P_T e_p_aug + (1/2γ_T) θ̃_T²                  (M10)
+V_T = ½ x_Tᵀ P_T x_T + (1/2γ_T) θ̃_T²                      (M10)
 ```
 
-where **e**_p_aug = (**e**_p, **ė**_p)ᵀ, ***P***_T is the solution to the Lyapunov
+where **x**_T = (**e**_p, **ė**_p)ᵀ, ***P***_T is the solution to the Lyapunov
 equation ***A***_m_pᵀ ***P***_T + ***P***_T ***A***_m_p = −***Q***_T (***Q***_T > 0),
 and γ_T > 0 is the adaptation gain.
 
@@ -188,7 +188,7 @@ Computing V̇_T along system trajectories and requiring V̇_T ≤ 0 yields the g
 descent update law:
 
 ```
-dθ̂_T/dt = γ_T · φ_T · (e_p_aug)ᵀ P_T B_m_p                (M11)
+dθ̂_T/dt = γ_T · φ_Tᵀ B_m_pᵀ P_T x_T                        (M11)
 ```
 
 where ***B***_m_p is the input matrix of the reference model (M2).
@@ -198,10 +198,11 @@ where ***B***_m_p is the input matrix of the reference model (M2).
 Analogously, define V_R and derive:
 
 ```
-dΘ̂_R/dt = Γ_R · φ_R · (e_aug_R)ᵀ P_R B_m_R                (M12)
+dΘ̂_R/dt = Γ_R · Ξ_R                                        (M12)
 ```
 
-with ***Γ***_R a 3×3 positive-definite adaptation rate matrix.
+with ***Γ***_R a 3×3 positive-definite adaptation rate matrix and
+Ξ_R = J⁻¹ φ_R e_Ωᵀ (defined in `07_lyapunov_stability.md`, eq. L44).
 
 ---
 
@@ -217,7 +218,7 @@ with non-PE inputs and bounded disturbances.
 Add a damping term to the adaptation law:
 
 ```
-dθ̂_T/dt = γ_T [φ_T (e_aug_T)ᵀ P_T B_m_p  −  σ_T θ̂_T]    (M13)
+dθ̂_T/dt = γ_T [φ_Tᵀ B_m_pᵀ P_T x_T  −  σ_T θ̂_T]          (M13)
 ```
 
 The σ-term −σ_T **θ̂**_T acts as a "leakage" that pulls the estimate back towards zero
@@ -245,7 +246,7 @@ The **projection operator** Proj(·) modifies the adaptation law to keep **θ̂*
 the convex set Θ_T:
 
 ```
-dθ̂_T/dt = Proj(θ̂_T,  γ_T φ_T e_aug_Tᵀ P_T B_m_p)          (M16)
+dθ̂_T/dt = Proj(θ̂_T,  γ_T φ_Tᵀ B_m_pᵀ P_T x_T)             (M16)
 ```
 
 where:
@@ -267,7 +268,7 @@ Proj(θ̂, τ) = τ           if  θ̂ ∈ interior(Θ_T)
 When the tracking error is below a threshold ε_dz (noise level), freeze adaptation:
 
 ```
-dθ̂_T/dt = 0   if  ‖e_aug_T‖ ≤ ε_dz                         (M17)
+dθ̂_T/dt = 0   if  ‖x_T‖ ≤ ε_dz                             (M17)
 ```
 
 This prevents over-adaptation to sensor noise without affecting performance in the
@@ -278,7 +279,7 @@ large-error regime.
 The recommended implementation combines σ-modification and projection:
 
 ```
-dθ̂_T/dt = Proj(θ̂_T,  γ_T [φ_T e_aug_Tᵀ P_T B_m_p − σ_T θ̂_T])  (M18)
+dθ̂_T/dt = Proj(θ̂_T,  γ_T [φ_Tᵀ B_m_pᵀ P_T x_T − σ_T θ̂_T])     (M18)
 ```
 
 The same structure applies to the rotational loop with subscript R replacing T.
