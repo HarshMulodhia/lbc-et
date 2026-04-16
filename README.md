@@ -1,4 +1,4 @@
-# LBC Assignment 1 - Quadrotor Differential Flatness + MRAC
+# LBC End-Term Project - Quadrotor Differential Flatness + MRAC
 
 This repository contains a **modular simulation framework** for a **6-DOF quadrotor** controller that combines:
 
