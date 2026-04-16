@@ -5,6 +5,7 @@
      src/sim/pybullet_backend.py and aggregate force/torque are applied at the base.
      Spin-direction labels follow the same yaw-sign convention used there:
      rotor drag signs [+, -, +, -] for rotors [0, 1, 2, 3].
+     Keep rotor joint offsets synced with vehicle.arm_length_m (currently 0.30 m).
      docs/05_pybullet_simulation.md §2.1 -->
 <robot name="quadrotor_heavy_duty">
 

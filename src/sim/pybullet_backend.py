@@ -92,6 +92,7 @@ class QuadrotorPyBullet:
         # applied to the base body in this backend.
         # Rotor index convention:
         #   F0: +x (CCW), F1: +y (CW), F2: -x (CCW), F3: -y (CW)
+        # τ_x = l(F1 - F3), τ_y = l(-F0 + F2), τ_z = k_q(F0 - F1 + F2 - F3)
         l = vehicle.arm_length_m
         k_t = vehicle.k_thrust
         k_q = vehicle.k_torque
