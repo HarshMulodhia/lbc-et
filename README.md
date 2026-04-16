@@ -43,10 +43,11 @@ All design documents live in the [`docs/`](docs/) folder:
 | [`docs/00_overview.md`](docs/00_overview.md) | Project scope, architecture shift, document map, acceptance criteria |
 | [`docs/01_math_foundations.md`](docs/01_math_foundations.md) | Notation, coordinate frames, 6-DOF dynamics, payload uncertainty model, assumptions |
 | [`docs/02_differential_flatness.md`](docs/02_differential_flatness.md) | Flatness property, flat-output map (position/yaw → thrust/attitude/body-rates), feedforward derivation |
-| [`docs/03_mrac_robust.md`](docs/03_mrac_robust.md) | Reference model, adaptive laws, σ-modification, projection operator, stability theorem |
+| [`docs/03_mrac_robust.md`](docs/03_mrac_robust.md) | Reference model, adaptive laws, σ-modification, projection operator, stability summary |
 | [`docs/04_integration_design.md`](docs/04_integration_design.md) | Signal flow, module interfaces, data types, timing, initialisation sequence |
 | [`docs/05_pybullet_simulation.md`](docs/05_pybullet_simulation.md) | Simulation objectives, model fidelity, 6-scenario test matrix, metrics, logging |
 | [`docs/06_implementation_roadmap.md`](docs/06_implementation_roadmap.md) | Staged implementation plan (Phases 0–6), acceptance criteria per phase, test strategy |
+| [`docs/07_lyapunov_stability.md`](docs/07_lyapunov_stability.md) | Full step-by-step Lyapunov analysis: translational loop, geometric rotational analysis (SO(3)), combined UUB theorem, residual set characterisation, persistent excitation convergence |
 
 ---
 

@@ -287,31 +287,77 @@ The same structure applies to the rotational loop with subscript R replacing T.
 
 ## 7. Stability Analysis
 
+The complete step-by-step Lyapunov derivation (including all intermediate bounding steps,
+the geometric rotational analysis on SO(3), the UUB proof, residual set characterisation,
+and persistent-excitation convergence) is provided in
+[`07_lyapunov_stability.md`](07_lyapunov_stability.md).
+The key results are summarised here for reference.
+
 ### 7.1 Lyapunov Function (Combined)
 
+The total Lyapunov function candidate is (eq. L52):
+
 ```
-V = V_T + V_R + (1/2γ_T) θ̃_Tᵀ θ̃_T + (1/2) tr(Θ̃_Rᵀ Γ_R⁻¹ Θ̃_R)  (M19)
+V = V_T + V_R
+  = ½ x_Tᵀ P_T x_T  +  k_R Ψ(R_d, R)  +  ½ e_Ωᵀ e_Ω
+  + 1/(2γ_T) θ̃_T²  +  ½ tr(Θ̃_Rᵀ Γ_R⁻¹ Θ̃_R)                 (M19)
 ```
 
-### 7.2 Stability Result
+where:
+* ***P***_T > 0 solves the algebraic Lyapunov equation A_m_pᵀ P_T + P_T A_m_p = −Q_T.
+* Ψ(R_d, R) = ½ tr(I − R_dᵀ R) is the geodesic attitude error function on SO(3).
+* **x**_T = (**e**_p, **ė**_p)ᵀ is the augmented translational error state.
+* θ̃_T = θ_T − θ̂_T and **Θ̃**_R = **Θ**_R − **Θ̂**_R are the parameter estimation errors.
 
-**Theorem** (informal statement): Under Assumptions A1–A7, with the robust update law
-(M18) and projection (M16), and assuming bounded disturbances ‖**d**_T‖ ≤ d_T_max,
+V is positive definite and radially unbounded in (x_T, e_Ω, Ψ, θ̃_T, Θ̃_R) for Ψ < 1.
+
+### 7.2 V̇ Under Ideal MRAC (No Disturbances)
+
+The adaptation cross-terms cancel exactly via the gradient descent update law
+(eqs. L9–L11 for translation; L43–L46 for rotation):
+
+```
+V̇_T = −½ x_Tᵀ Q_T x_T ≤ 0                                   (M21)
+V̇_R = −e_Ωᵀ K_D_R e_Ω − e_Ωᵀ K_P_R e_R ≤ 0   (if gain cond. L49 holds)
+```
+
+Asymptotic convergence of both tracking errors to zero follows from Barbalat's Lemma.
+
+### 7.3 V̇ Under σ-Modification and Bounded Disturbances
+
+With the robust update law (M18) and bounded disturbances ‖d‖ ≤ d_max, the combined
+derivative satisfies (eq. L53):
+
+```
+V̇ ≤ −α V + β                                                  (M22)
+```
+
+where α = min(α_T, α_R) > 0 and β = β_T + β_R depend on disturbance bounds and
+σ-leakage constants (defined explicitly in `07_lyapunov_stability.md` eqs. L25, L51).
+
+### 7.4 Stability Result
+
+**Theorem** (formal statement in `07_lyapunov_stability.md` §5.3): Under Assumptions
+A1–A7, with the robust update law (M18), projection (M16), Hurwitz ***A***_m_p, and
+gain condition (L49), and assuming bounded disturbances ‖**d**_T‖ ≤ d_T_max,
 ‖**d**_R‖ ≤ d_R_max:
 
-1. All closed-loop signals remain **uniformly ultimately bounded (UUB)**.
-2. The tracking errors **e**_p and **e**_R converge to a residual set whose size is
-   proportional to the disturbance bounds and σ-leakage:
+1. All closed-loop signals remain **uniformly ultimately bounded (UUB)**: every trajectory
+   enters the compact residual set Ω = {V ≤ β/α} in finite time.
+2. The tracking errors satisfy (eq. L56):
 
 ```
-lim sup_{t→∞} ‖e_p(t)‖ ≤ c₁ d_T_max + c₂ σ_T             (M20)
+lim sup_{t→∞} ‖e_p(t)‖ ≤ Δ_p(d_T_max, σ_T)
+lim sup_{t→∞} ‖e_R(t)‖ ≤ Δ_R(d_R_max, σ_R)                  (M20)
 ```
 
-3. If the disturbances vanish AND the **persistent excitation** condition holds, the
-   parameter estimates converge to their true values exponentially.
+   where Δ_p, Δ_R → 0 as disturbances and σ-leakage → 0.
 
-The constants *c*₁, *c*₂ depend on the reference model gains and Lyapunov matrix ***P***_T
-and can be tuned by adjusting ***K***_P_p, ***K***_D_p, γ_T, σ_T.
+3. Parameter estimates remain in the projection sets: θ̂_T ∈ Θ_T and Θ̂_R ∈ Θ_R at all
+   times (guaranteed by the projection operator).
+
+4. If disturbances vanish AND the **persistent excitation** condition holds, the parameter
+   estimates converge to their true values exponentially (eq. L61).
 
 ---
 

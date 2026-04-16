@@ -69,6 +69,7 @@ contact forces for slung-load scenarios).
 | `04_integration_design.md` | Signal flow between modules, interface contracts, data types |
 | `05_pybullet_simulation.md` | Simulation objectives, model fidelity, scenario matrix, metrics |
 | `06_implementation_roadmap.md` | Staged implementation plan, acceptance criteria, testing strategy |
+| `07_lyapunov_stability.md` | Full step-by-step Lyapunov analysis: translational loop, rotational loop (SO(3)), combined UUB proof, residual set, PE convergence |
 
 ---
 
