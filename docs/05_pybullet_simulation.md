@@ -33,8 +33,8 @@ with the following features:
 | CoM | Coincides with geometric centre |
 | Inertia | Diagonal tensor from nominal vehicle parameters |
 | Rotors | 4 virtual joints (spin, no geometry collision) |
-| Mass | `m₀ = 1.5 kg` (configurable) |
-| Arm length | `l = 0.17 m` |
+| Mass | `m₀ = 3.2 kg` (heavy-duty baseline, configurable) |
+| Arm length | `l = 0.30 m` |
 
 ### 2.3 Actuator Model
 

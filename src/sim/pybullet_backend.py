@@ -55,8 +55,9 @@ class MotorModel:
 class QuadrotorPyBullet:
     """PyBullet-based quadrotor plant.
 
-    Loads assets/quadrotor.urdf, applies T_cmd / tau_cmd as external
-    force/torque at dt_sim resolution (default 1 kHz).
+    Loads assets/quadrotor.urdf (heavy-duty platform), applies T_cmd /
+    tau_cmd as external force/torque at dt_sim resolution (default 1 kHz).
+    Base mass/inertia are aligned with vehicle.true_* parameters at connect().
 
     Parameters
     ----------
@@ -85,8 +86,13 @@ class QuadrotorPyBullet:
         self._use_gui = use_gui
         self._motor = MotorModel(tau_m=0.02, n_rotors=4)
 
-        # 4-rotor X-configuration mixing matrix Γ ∈ R^{4×4}
+        # 4-rotor plus-frame mixing matrix Γ ∈ R^{4×4}
         # rows: [F_total, τ_x, τ_y, τ_z] in terms of rotor thrusts F_i
+        # Note: URDF rotor links are visual; aggregate thrust/torque are
+        # applied to the base body in this backend.
+        # Rotor index convention:
+        #   F0: +x (CCW), F1: +y (CW), F2: -x (CCW), F3: -y (CW)
+        # τ_x = l(F1 - F3), τ_y = l(-F0 + F2), τ_z = k_q(F0 - F1 + F2 - F3)
         l = vehicle.arm_length_m
         k_t = vehicle.k_thrust
         k_q = vehicle.k_torque
@@ -126,6 +132,13 @@ class QuadrotorPyBullet:
         self._body_id = pb.loadURDF(
             str(self._urdf_path),
             basePosition=[0.0, 0.0, 1.5],
+            physicsClientId=self._client,
+        )
+        pb.changeDynamics(
+            self._body_id,
+            -1,
+            mass=float(self.vehicle.true_mass_kg),
+            localInertiaDiagonal=self.vehicle.true_inertia_kgm2.tolist(),
             physicsClientId=self._client,
         )
 
