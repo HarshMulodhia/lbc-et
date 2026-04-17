@@ -1,0 +1,122 @@
+<?xml version="1.0" ?>
+<!-- Heavy-duty quadrotor URDF for PyBullet simulation.
+     Base inertial parameters are aligned with VehicleConfig true parameters at runtime.
+     Rotor links are visual placeholders; control allocation is handled in
+     src/sim/pybullet_backend.py and aggregate force/torque are applied at the base.
+     Spin-direction labels follow the same yaw-sign convention used there:
+     rotor drag signs [+, -, +, -] for rotors [0, 1, 2, 3].
+     Keep rotor joint offsets synced with vehicle.arm_length_m (currently 0.30 m).
+     docs/05_pybullet_simulation.md §2.1 -->
+<robot name="quadrotor_heavy_duty">
+
+  <!-- ── Base link (heavy chassis) ───────────────────────────── -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="3.20"/>
+      <inertia ixx="0.090" ixy="0.0" ixz="0.0"
+               iyy="0.095" iyz="0.0"
+               izz="0.160"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.62 0.62 0.10"/>
+      </geometry>
+      <material name="dark_grey">
+        <color rgba="0.16 0.16 0.16 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.62 0.62 0.10"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ── Rotor 0: +x (CCW) ───────────────────────────────────── -->
+  <link name="rotor_0">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.03"/>
+      <inertia ixx="2.5e-5" ixy="0" ixz="0"
+               iyy="2.5e-5" iyz="0" izz="4.5e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.16" length="0.008"/></geometry>
+      <material name="light_grey"><color rgba="0.72 0.72 0.72 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_0_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_0"/>
+    <origin xyz="0.30 0.00 0.05" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- ── Rotor 1: +y (CW) ────────────────────────────────────── -->
+  <link name="rotor_1">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.03"/>
+      <inertia ixx="2.5e-5" ixy="0" ixz="0"
+               iyy="2.5e-5" iyz="0" izz="4.5e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.16" length="0.008"/></geometry>
+      <material name="light_grey"><color rgba="0.72 0.72 0.72 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_1_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_1"/>
+    <origin xyz="0.00 0.30 0.05" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- ── Rotor 2: -x (CCW) ───────────────────────────────────── -->
+  <link name="rotor_2">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.03"/>
+      <inertia ixx="2.5e-5" ixy="0" ixz="0"
+               iyy="2.5e-5" iyz="0" izz="4.5e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.16" length="0.008"/></geometry>
+      <material name="light_grey"><color rgba="0.72 0.72 0.72 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_2_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_2"/>
+    <origin xyz="-0.30 0.00 0.05" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <!-- ── Rotor 3: -y (CW) ────────────────────────────────────── -->
+  <link name="rotor_3">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.03"/>
+      <inertia ixx="2.5e-5" ixy="0" ixz="0"
+               iyy="2.5e-5" iyz="0" izz="4.5e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.01" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.16" length="0.008"/></geometry>
+      <material name="light_grey"><color rgba="0.72 0.72 0.72 1"/></material>
+    </visual>
+  </link>
+  <joint name="rotor_3_joint" type="continuous">
+    <parent link="base_link"/>
+    <child  link="rotor_3"/>
+    <origin xyz="0.00 -0.30 0.05" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+</robot>
