@@ -83,6 +83,14 @@ def load_config(
         ctrl.inner_kR = np.array(c["inner_kR"], dtype=float)
     if "inner_kOmega" in c:
         ctrl.inner_kOmega = np.array(c["inner_kOmega"], dtype=float)
+    if "theta_T_min" in c:
+        ctrl.theta_T_min = float(c["theta_T_min"])
+    if "theta_T_max" in c:
+        ctrl.theta_T_max = float(c["theta_T_max"])
+    if "theta_R_min" in c:
+        ctrl.theta_R_min = np.array(c["theta_R_min"], dtype=float)
+    if "theta_R_max" in c:
+        ctrl.theta_R_max = np.array(c["theta_R_max"], dtype=float)
 
     s = cfg.get("simulation", {})
     if "dt_s" in s:

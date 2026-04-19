@@ -202,6 +202,10 @@ class QuadrotorPyBullet:
         Applies lagged thrust as a world-frame body force and lagged
         torque as a body-frame torque, then calls stepSimulation.
 
+        The motor model is updated once per physics substep (dt = dt_sim)
+        so that the effective motor time constant is independent of
+        n_substeps.
+
         Parameters
         ----------
         control:    ControlOutput
@@ -211,22 +215,22 @@ class QuadrotorPyBullet:
         -------
         VehicleState after stepping
         """
-        state = self.get_state()
-        R = state.R
-
-        # Rotor force commands → motor lag
+        # Rotor force commands (clipped to ≥ 0)
         F_cmd = self._control_to_rotor_forces(control)
-        F_actual = self._motor.step(F_cmd, self.dt_sim * n_substeps)
-
-        # Reconstruct effective thrust and torque
-        u_actual = self._Gamma @ F_actual
-        T_actual = float(u_actual[0])
-        tau_actual = u_actual[1:4]
-
-        # Thrust in world frame (body z-axis)
-        thrust_world = (R @ (T_actual * _EZ)).tolist()
 
         for _ in range(n_substeps):
+            # Update motor lag with the fixed physics time-step each substep
+            F_actual = self._motor.step(F_cmd, self.dt_sim)
+
+            # Reconstruct effective thrust and torque
+            u_actual = self._Gamma @ F_actual
+            T_actual = float(u_actual[0])
+            tau_actual = u_actual[1:4]
+
+            # Read current orientation for world-frame thrust direction
+            state = self.get_state()
+            thrust_world = (state.R @ (T_actual * _EZ)).tolist()
+
             pb.applyExternalForce(
                 self._body_id, -1,
                 forceObj=thrust_world,

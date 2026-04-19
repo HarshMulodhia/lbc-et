@@ -12,16 +12,26 @@ vehicle:
   max_rotor_speed_rads: 2618.0
 
 controller:
-  outer_bandwidth_rads: 1.8
-  damping_ratio: 0.85
-  inner_kR: [5.0, 5.0, 3.0]
-  inner_kOmega: [2.0, 2.0, 1.4]
+  # Outer translational loop (position/velocity controller)
+  # Second-order design: KP = ωn², KD = 2ζωn  (applied in TranslationalMRAC)
+  outer_bandwidth_rads: 2.0   # ωn,p = 2.0 rad/s  → KP = 4.0
+  damping_ratio: 0.9          # ζp   = 0.9         → KD = 3.6
+  # Inner attitude loop (geometric controller, independent of outer_bandwidth_rads)
+  # Gains derived from τ = -kR·eR - kΩ·eΩ linearised as: J·θ̈ + kΩ·θ̇ + kR·θ = 0
+  #   → kR = J·ωn,R²,  kΩ = 2·ζR·J·ωn,R
+  # Roll/pitch: ωn,R = 8.0 rad/s, ζR = 0.9, J ≈ [0.105, 0.112] kg·m²
+  # Yaw:        ωn,R = 6.0 rad/s, ζR = 0.9, J ≈  0.185 kg·m²
+  inner_kR: [6.7, 7.2, 6.7]
+  inner_kOmega: [1.5, 1.6, 2.0]
   gamma_T: 2.0
   gamma_R: 1.0
-  theta_T_min: 0.3333    # = 1/3.0  kg^-1
-  theta_T_max: 1.4286    # = 1/0.7  kg^-1
-  theta_R_min: [14.286, 14.286, 10.0]   # = 1/[0.070, 0.070, 0.100]
-  theta_R_max: [100.0,  100.0,  66.667] # = 1/[0.010, 0.010, 0.015]
+  # Projection bounds: must contain true inverse parameters
+  # true θ_T = 1/3.65 ≈ 0.274 kg^-1  → inside [0.1667, 0.5]
+  theta_T_min: 0.1667    # = 1/6.0  kg^-1
+  theta_T_max: 0.5000    # = 1/2.0  kg^-1
+  # true Θ_R = 1/[0.105, 0.112, 0.185] ≈ [9.52, 8.93, 5.41]  → inside bounds below
+  theta_R_min: [5.0,  5.0,  3.0]    # = 1/[0.200, 0.200, 0.333]
+  theta_R_max: [25.0, 25.0, 15.0]   # = 1/[0.040, 0.040, 0.067]
 
 simulation:
   dt_s: 0.01
