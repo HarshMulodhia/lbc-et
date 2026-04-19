@@ -1,0 +1,14 @@
+{
+  "scenario": "WIND_DISTURBANCE",
+  "robust": "sigma",
+  "robust_param": 0.03,
+  "position_rms_m": 9.371557904650752e+30,
+  "position_peak_m": 1.2154425550477515e+32,
+  "position_settling_s": 30.0,
+  "attitude_rms_rad": 0.0,
+  "attitude_peak_rad": 0.0,
+  "mass_adapt_conv_s": 0.06,
+  "mass_final_err_pct": 45.21,
+  "mean_thrust_N": 4.200858435091369e+31,
+  "rms_torque_Nm": 0.0
+}

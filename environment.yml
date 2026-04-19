@@ -1,4 +1,4 @@
-name: lbc-et
+name: lbc
 channels:
   - conda-forge
 dependencies:
