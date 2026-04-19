@@ -12,12 +12,15 @@ vehicle:
   max_rotor_speed_rads: 2618.0
 
 controller:
-  # Outer translational loop: ωn=2.0 rad/s, ζ=0.9 → KP=4.0, KD=3.6
-  outer_bandwidth_rads: 2.0
-  damping_ratio: 0.9
-  # Inner attitude loop tuned for true inertia [0.105, 0.112, 0.185] kg·m²
-  # Roll/pitch: ωn=8 rad/s, ζ=0.9 → kR≈J·64, kΩ≈2·0.9·J·8
-  # Yaw:        ωn=6 rad/s, ζ=0.9 → kR≈J·36, kΩ≈2·0.9·J·6
+  # Outer translational loop (position/velocity controller)
+  # Second-order design: KP = ωn², KD = 2ζωn  (applied in TranslationalMRAC)
+  outer_bandwidth_rads: 2.0   # ωn,p = 2.0 rad/s  → KP = 4.0
+  damping_ratio: 0.9          # ζp   = 0.9         → KD = 3.6
+  # Inner attitude loop (geometric controller, independent of outer_bandwidth_rads)
+  # Gains derived from τ = -kR·eR - kΩ·eΩ linearised as: J·θ̈ + kΩ·θ̇ + kR·θ = 0
+  #   → kR = J·ωn,R²,  kΩ = 2·ζR·J·ωn,R
+  # Roll/pitch: ωn,R = 8.0 rad/s, ζR = 0.9, J ≈ [0.105, 0.112] kg·m²
+  # Yaw:        ωn,R = 6.0 rad/s, ζR = 0.9, J ≈  0.185 kg·m²
   inner_kR: [6.7, 7.2, 6.7]
   inner_kOmega: [1.5, 1.6, 2.0]
   gamma_T: 2.0
