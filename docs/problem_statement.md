@@ -8,48 +8,48 @@ The project targets a heavy-duty quadrotor platform that must track smooth 3D tr
 
 ## Formal Problem Description
 
-We consider a rigid-body quadrotor with position \(\bm p \in \mathbb R^3\), velocity \(\bm v = \dot{\bm p}\), attitude \(\bm R \in SO(3)\), and body angular velocity \(\bm\Omega \in \mathbb R^3\).[cite:3] The control inputs are the collective thrust \(T \ge 0\) and body torques \(\bm\tau \in \mathbb R^3\).[cite:3] The 6-DOF dynamics including bounded disturbances are
-\[
- m\ddot{\bm p} = -mg\bm e_z + T\bm R\bm e_z + \bm d_T,
-\]
-\[
- \bm J\dot{\bm\Omega} = -\bm\Omega\times(\bm J\bm\Omega) + \bm\tau + \bm d_R,
-\]
-\[
- \dot{\bm R} = \bm R[\bm\Omega]_\times,
-\]
-where \(m\) is the total mass, \(\bm J\) the inertia matrix, and \(\bm d_T, \bm d_R\) bounded disturbances.[cite:3]
+We consider a rigid-body quadrotor with position $p \in \mathbb R^3$, velocity $v = \dot{p}$, attitude $R \in SO(3)$, and body angular velocity $\Omega \in \mathbb R^3$.[cite:3] The control inputs are the collective thrust $T \ge 0$ and body torques $\tau \in \mathbb R^3$.[cite:3] The 6-DOF dynamics including bounded disturbances are
+$$
+ m\ddot{p} = -mge_z + TRe_z + d_T,
+$$
+$$
+ J \dot{\Omega} = -\Omega \times(J\Omega) + \tau + d_R,
+$$
+$$
+ \dot{R} = R[\Omega]_\times,
+$$
+where $m$ is the total mass, $J$ the inertia matrix, and $d_T, d_R$ bounded disturbances.[cite:3]
 
 An unknown payload modifies mass and inertia according to
-\[
+$$
  m = m_0 + m_L, \qquad m_L \in [0, m_{L,\max}],
-\]
-\[
- \theta_T = \frac{1}{m}, \qquad \bm\theta_R = (J_{xx}^{-1}, J_{yy}^{-1}, J_{zz}^{-1})^\top,
-\]
-where \(m_0\) is the nominal airframe mass and \(m_L\) the unknown payload mass.[cite:3]
-The controller does not know \(m_L\) or the exact inertia but maintains online estimates \(\hat\theta_T, \hat{\bm\theta}_R\).[cite:3]
+$$
+$$
+ \theta_T = \frac{1}{m}, \qquad \\theta_R = (J_{xx}^{-1}, J_{yy}^{-1}, J_{zz}^{-1})^\top,
+$$
+where $m_0$ is the nominal airframe mass and $m_L$ the unknown payload mass.[cite:3]
+The controller does not know $m_L$ or the exact inertia but maintains online estimates $\hat\theta_T, \hat{\theta}_R$.[cite:3]
 
 ### Tracking Objective
 
 Given a sufficiently smooth reference trajectory for the flat outputs
-\[
- \bm\sigma(t) = (x_d(t), y_d(t), z_d(t), \psi_d(t))^\top,
-\]
+$$
+ \sigma(t) = (x_d(t), y_d(t), z_d(t), \psi_d(t))^\top,
+$$
 with derivatives up to snap, the goal is to design a controller that ensures:
 
-- **Position and yaw tracking:** the actual position and yaw follow \(\bm\sigma(t)\) with small bounded errors despite payload uncertainty and disturbances.[cite:3]
-- **Attitude tracking:** the body attitude \(\bm R\) tracks a desired attitude \(\bm R_d(t)\) induced by the flatness map, with bounded geometric attitude and angular velocity errors.[cite:3]
+- **Position and yaw tracking:** the actual position and yaw follow $\sigma(t)$ with small bounded errors despite payload uncertainty and disturbances.[cite:3]
+- **Attitude tracking:** the body attitude $R$ tracks a desired attitude $R_d(t)$ induced by the flatness map, with bounded geometric attitude and angular velocity errors.[cite:3]
 - **Control feasibility:** commanded thrust and torques remain within actuator limits for all considered scenarios (hover, step, aggressive trajectories, and payload changes).[cite:7]
 
 ### Uncertainty and Disturbance Model
 
-The uncertainty enters primarily through the inverse-mass and inverse-inertia parameters \(\theta_T, \bm\theta_R\).[cite:3] Additional bounded disturbances model unmodelled aerodynamics, rotor drag, and wind:
+The uncertainty enters primarily through the inverse-mass and inverse-inertia parameters $\theta_T, \theta_R$.[cite:3] Additional bounded disturbances model unmodelled aerodynamics, rotor drag, and wind:
 
-- Translational disturbance \(\bm d_T\): bounded in norm by a known constant, representing external forces such as wind gusts and coarse drag approximations.[cite:3]
-- Rotational disturbance \(\bm d_R\): bounded in norm, representing unmodelled torques such as aerodynamic moments and payload-induced coupling.[cite:3]
+- Translational disturbance $d_T$: bounded in norm by a known constant, representing external forces such as wind gusts and coarse drag approximations.[cite:3]
+- Rotational disturbance $d_R$: bounded in norm, representing unmodelled torques such as aerodynamic moments and payload-induced coupling.[cite:3]
 
-The project assumes **perfect state feedback** (full knowledge of \(\bm p, \bm v, \bm R, \bm\Omega\)) for the core controller design; sensor noise models are deferred to later phases of the simulation work.[cite:7]
+The project assumes **perfect state feedback** (full knowledge of $p, v, R, \Omega$) for the core controller design; sensor noise models are deferred to later phases of the simulation work.[cite:7]
 
 ## Control Design Requirements
 
@@ -57,7 +57,7 @@ To solve the tracking problem under uncertainty, the controller must satisfy the
 
 - Exploit differential flatness of the quadrotor to construct dynamically feasible feedforward thrust and attitude commands from the flat outputs and their derivatives.[cite:3]
 - Use model reference adaptive control (MRAC) to adapt inverse-mass and inverse-inertia parameters online so that the closed-loop behaviour follows chosen reference models for translation and rotation.[cite:3]
-- Incorporate robust adaptive modifications (dead-zone, \(\sigma\)-modification, and projection) to keep parameter estimates bounded and prevent drift under disturbances and lack of persistent excitation.[cite:3]
+- Incorporate robust adaptive modifications (dead-zone, $sigma$-modification, and projection) to keep parameter estimates bounded and prevent drift under disturbances and lack of persistent excitation.[cite:3]
 - Achieve **uniformly ultimately bounded (UUB) tracking**: both tracking errors and parameter-estimation errors remain within computable bounds that shrink with disturbance magnitude.[cite:3]
 
 ## Simulation and Evaluation Goals

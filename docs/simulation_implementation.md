@@ -10,17 +10,17 @@ The PyBullet specification defines how this logic will be embedded in a physics 
 
 ### Time Stepping and State Integration
 
-The prototype simulation in `main.py` evolves the quadrotor state \((\bm p, \bm v, \bm R, \bm\Omega)\) using a fixed time step \(\Delta t\).[cite:1][cite:3]
+The prototype simulation in `main.py` evolves the quadrotor state $( p,  v,  R, \Omega)$using a fixed time step $\Delta t$.[cite:1][cite:3]
 At each step, the following operations are performed:
 
-1. **Reference generation:** A helper function computes the flat outputs and derivatives \((\bm p_d, \dot{\bm p}_d, \ddot{\bm p}_d, \dddot{\bm p}_d, \ddddot{\bm p}_d, \psi_d, \dot\psi_d, \ddot\psi_d)\) for the chosen trajectory (hover, step, or figure-8).[cite:3]
-2. **Flatness map:** The flatness layer converts these references into feedforward signals \((T_{ff}, \bm R_d, \bm\Omega_d, \dot{\bm\Omega}_d)\).[cite:3]
-3. **Outer-loop control:** The translational MRAC computes the commanded thrust \(T_{cmd}\) and updates the inverse-mass estimate \(\hat\theta_T\).[cite:4]
-4. **Inner-loop control:** The rotational MRAC computes the commanded torque \(\bm\tau_{cmd}\) and updates the inverse-inertia estimates \(\hat{\bm\theta}_R\).[cite:4]
-5. **Dynamics integration:** The plant integrator updates \(\bm p, \bm v, \bm R, \bm\Omega\) according to the discrete-time approximation of the continuous dynamics, including any injected disturbances.[cite:3]
+1. **Reference generation:** A helper function computes the flat outputs and derivatives $( p_d, \dot{ p}_d, \ddot{ p}_d, \dddot{ p}_d, \ddddot{ p}_d, \psi_d, \dot\psi_d, \ddot\psi_d)$for the chosen trajectory (hover, step, or figure-8).[cite:3]
+2. **Flatness map:** The flatness layer converts these references into feedforward signals $(T_{ff},  R_d, \Omega_d, \dot{\Omega}_d)$.[cite:3]
+3. **Outer-loop control:** The translational MRAC computes the commanded thrust $T_{cmd}$and updates the inverse-mass estimate $\hat\theta_T$.[cite:4]
+4. **Inner-loop control:** The rotational MRAC computes the commanded torque $\tau_{cmd}$and updates the inverse-inertia estimates $\hat{\theta}_R$.[cite:4]
+5. **Dynamics integration:** The plant integrator updates $p,  v,  R, \Omega$according to the discrete-time approximation of the continuous dynamics, including any injected disturbances.[cite:3]
 6. **Logging:** Tracking errors, parameter estimates, and control inputs are stored for later analysis and plotting.[cite:2]
 
-Attitude integration uses an \(SO(3)\)-compatible update followed by SVD-based orthonormalisation to keep \(\bm R\) on the rotation manifold numerically.[cite:3]
+Attitude integration uses an $SO(3)$-compatible update followed by SVD-based orthonormalisation to keep $R$on the rotation manifold numerically.[cite:3]
 
 ### Scenarios and Configuration
 
@@ -40,9 +40,9 @@ The prototype simulation produces time histories of
 
 - position and reference position,
 - attitude and reference attitude,
-- tracking errors \(\bm e_p, \bm e_R\),
+- tracking errors $e_p,  e_R$,
 - thrust and torque commands,
-- parameter estimates \(\hat\theta_T, \hat{\bm\theta}_R\).[cite:2][cite:4]
+- parameter estimates $\hat\theta_T, \hat{\theta}_R$.[cite:2][cite:4]
 
 Plotting utilities in `src/plots.py` generate figures comparing trajectories, errors, and adaptation behaviour across different robustness modes (`none`, `deadzone`, `sigma`).[cite:2]
 These plots are used to visually confirm the Lyapunov-based robustness claims and to tune controller gains.[cite:5][cite:7]
@@ -54,13 +54,13 @@ Although not fully implemented in the `working` branch, it defines the target ar
 
 ### Physics Engine and URDF Model
 
-- Physics engine: PyBullet with a 1 ms simulation time step and gravity \(g = 9.81\,\text{m/s}^2\) in the negative world \(z\)-direction.[cite:7]
+- Physics engine: PyBullet with a 1 ms simulation time step and gravity $g = 9.81\,\text{m/s}^2$in the negative world $z$-direction.[cite:7]
 - Quadrotor URDF: a rigid-body model with configurable mass and inertia, four rotor joints, and optional payload attachments located at the centre of mass.[cite:7]
 - Payload modes: `rigidly_mounted` (mass and inertia adjusted at episode start) and `slung_load` (payload attached via joint constraint, planned for future phases).[cite:7]
 
 ### Actuator and Disturbance Models
 
-- Actuators: each rotor modelled as a first-order lag between commanded and applied thrust with time constant \(\tau_m \approx 0.02\,\text{s}\).[cite:7]
+- Actuators: each rotor modelled as a first-order lag between commanded and applied thrust with time constant $\tau_m \approx 0.02\,\text{s}$.[cite:7]
 - Disturbances: external forces and torques applied through PyBullet APIs to emulate wind and unmodelled dynamics, matching the disturbance structures used in the robustness analysis.[cite:7]
 
 ### Scenario Runner and Logging
@@ -81,7 +81,7 @@ Both the prototype and planned PyBullet simulation share the same conceptual int
 - A thin adapter layer (`src/sim/` and orchestration scripts) is responsible for:
   - stepping the physics engine or numerical integrator,
   - converting between simulation states and `VehicleState` structures,
-  - invoking the flatness and MRAC controllers to obtain \(T_{cmd}, \bm\tau_{cmd}\),
+  - invoking the flatness and MRAC controllers to obtain $T_{cmd}, \tau_{cmd}$,
   - applying these commands as forces/torques (PyBullet) or directly integrating the rigid-body model (prototype).
 
 This separation allows the same controller and mathematical model to be tested first in the lightweight prototype and then in the more realistic PyBullet environment with minimal code duplication.[cite:2][cite:3][cite:7]
