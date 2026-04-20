@@ -44,6 +44,7 @@ class ControlOutput:
     """Control commands (§3.4)."""
     T_cmd: float        # collective thrust [N]
     tau_cmd: NDArray    # (3,) torque command [N·m]
+    t_cmd_vec: NDArray | None = None  # commanded specific-force vector in world frame
 
 
 @dataclass

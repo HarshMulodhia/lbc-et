@@ -175,14 +175,10 @@ def figure8_reference(
 # Flatness map
 # ---------------------------------------------------------------------------
 
-def _R_d_from_ref(ref: FlatReference) -> NDArray:
-    """Compute desired rotation matrix R_d from flat reference."""
-    ez = np.array([0.0, 0.0, 1.0])
-    g = 9.81
-    t_d = ref.a_d + g * ez
+def rotation_from_thrust_vector(t_d: NDArray, psi_d: float) -> NDArray:
+    """Compute desired rotation matrix from specific-force command and yaw."""
     z_B_d, _ = unit(t_d)
-
-    h_d = np.array([np.cos(ref.psi_d), np.sin(ref.psi_d), 0.0])
+    h_d = np.array([np.cos(psi_d), np.sin(psi_d), 0.0])
     y_seed = np.cross(z_B_d, h_d)
     y_B_d, y_norm = unit(y_seed)
     if y_norm < 1e-8:
@@ -192,6 +188,14 @@ def _R_d_from_ref(ref: FlatReference) -> NDArray:
 
     R_d = np.column_stack([x_B_d, y_B_d, z_B_d])
     return orthonormalize(R_d)
+
+
+def _R_d_from_ref(ref: FlatReference) -> NDArray:
+    """Compute desired rotation matrix R_d from flat reference."""
+    ez = np.array([0.0, 0.0, 1.0])
+    g = 9.81
+    t_d = ref.a_d + g * ez
+    return rotation_from_thrust_vector(t_d, ref.psi_d)
 
 
 def flatness_map(

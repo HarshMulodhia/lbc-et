@@ -97,7 +97,7 @@ main.py             – legacy single-file script (unchanged)
 python -m src.sim.run_scenario --scenario 0
 
 # Scenario 4 – mass-step at hover, sigma-modification
-python -m src.sim.run_scenario --scenario 4 --robust sigma --param 0.03 \
+python -m src.sim.run_scenario --scenario 4 --robust sigma --param 0.01 \
     --config config/vehicle.yaml --output results/
 
 # All scenarios
@@ -107,6 +107,8 @@ python -m src.sim.run_scenario --scenario all
 ## Run all paper benchmarks
 
 ```bash
+# Runs every scenario with each robust mode:
+#   none (param=0), deadzone (epsilon=0.03), sigma (sigma=0.01)
 python scripts/run_all_scenarios.py --config config/vehicle.yaml --output_dir results/
 ```
 

@@ -15,21 +15,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.sim.run_scenario import load_config, run_one
-from src.scenarios import ScenarioID
+from src.scenarios import ScenarioID, ALL_SCENARIOS
 
-# Paper benchmark set (docs/05_pybullet_simulation.md §6):
-# (ScenarioID, robust_method, robust_param)
-PAPER_RUNS: list[tuple[ScenarioID, str, float]] = [
-    (ScenarioID.NOMINAL_HOVER,         "none",     0.0),
-    (ScenarioID.STEP_POSITION,         "none",     0.0),
-    (ScenarioID.FIGURE8,               "none",     0.0),
-    (ScenarioID.MASS_STEP_HOVER,       "none",     0.0),
-    (ScenarioID.MASS_STEP_TRAJECTORY,  "none",     0.0),
-    # Wind robustness – three variants
-    (ScenarioID.WIND_DISTURBANCE,      "none",     0.0),
-    (ScenarioID.WIND_DISTURBANCE,      "deadzone", 0.35),
-    (ScenarioID.WIND_DISTURBANCE,      "sigma",    0.03),
-]
+def build_benchmark_runs(
+    deadzone_epsilon: float,
+    sigma_value: float,
+) -> list[tuple[ScenarioID, str, float]]:
+    """Return full benchmark matrix over all scenarios and robust methods."""
+    robust_grid = [
+        ("none", 0.0),
+        ("deadzone", deadzone_epsilon),
+        ("sigma", sigma_value),
+    ]
+    return [
+        (sid, robust, param)
+        for sid in ALL_SCENARIOS
+        for robust, param in robust_grid
+    ]
 
 
 def main() -> None:
@@ -39,13 +41,26 @@ def main() -> None:
     )
     parser.add_argument("--config", type=Path, default=Path("config/vehicle.yaml"))
     parser.add_argument("--output_dir", type=Path, default=Path("results"))
+    parser.add_argument(
+        "--deadzone_epsilon",
+        type=float,
+        default=0.03,
+        help="Dead-zone robust modification epsilon parameter",
+    )
+    parser.add_argument(
+        "--sigma",
+        type=float,
+        default=0.01,
+        help="Sigma-modification parameter",
+    )
     args = parser.parse_args()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     vehicle, ctrl, sim = load_config(args.config)
+    benchmark_runs = build_benchmark_runs(args.deadzone_epsilon, args.sigma)
 
-    print(f"Running {len(PAPER_RUNS)} scenario run(s) → {args.output_dir}/")
-    for sid, robust, param in PAPER_RUNS:
+    print(f"Running {len(benchmark_runs)} scenario run(s) → {args.output_dir}/")
+    for sid, robust, param in benchmark_runs:
         tag = f"{sid.name.lower()}_{robust}"
         sub_dir = args.output_dir / tag
         sub_dir.mkdir(exist_ok=True)

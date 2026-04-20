@@ -1,0 +1,14 @@
+{
+  "scenario": "BASELINE_SINUSOID",
+  "robust": "sigma",
+  "robust_param": 0.01,
+  "position_rms_m": 0.273,
+  "position_peak_m": 0.4623,
+  "position_settling_s": 40.0,
+  "attitude_rms_rad": 0.0348,
+  "attitude_peak_rad": 0.326,
+  "mass_adapt_conv_s": 0.01,
+  "mass_final_err_pct": 18.51,
+  "mean_thrust_N": 35.83,
+  "rms_torque_Nm": 0.109
+}

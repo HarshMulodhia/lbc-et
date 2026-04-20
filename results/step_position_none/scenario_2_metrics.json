@@ -2,13 +2,13 @@
   "scenario": "STEP_POSITION",
   "robust": "none",
   "robust_param": 0.0,
-  "position_rms_m": 1.867,
-  "position_peak_m": 2.0148,
+  "position_rms_m": 0.4731,
+  "position_peak_m": 2.0,
   "position_settling_s": 15.0,
-  "attitude_rms_rad": 0.0,
-  "attitude_peak_rad": 0.0,
-  "mass_adapt_conv_s": 0.06,
-  "mass_final_err_pct": 45.21,
-  "mean_thrust_N": 35.813,
-  "rms_torque_Nm": 0.0
+  "attitude_rms_rad": 0.3378,
+  "attitude_peak_rad": 0.9666,
+  "mass_adapt_conv_s": 0.09,
+  "mass_final_err_pct": 31.41,
+  "mean_thrust_N": 37.318,
+  "rms_torque_Nm": 0.9743
 }

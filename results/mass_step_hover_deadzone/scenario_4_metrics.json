@@ -1,0 +1,14 @@
+{
+  "scenario": "MASS_STEP_HOVER",
+  "robust": "deadzone",
+  "robust_param": 0.03,
+  "position_rms_m": 0.0121,
+  "position_peak_m": 0.0162,
+  "position_settling_s": 0.0,
+  "attitude_rms_rad": 0.0,
+  "attitude_peak_rad": 0.0,
+  "mass_adapt_conv_s": 0.1,
+  "mass_final_err_pct": 12.46,
+  "mean_thrust_N": 39.486,
+  "rms_torque_Nm": 0.0
+}
