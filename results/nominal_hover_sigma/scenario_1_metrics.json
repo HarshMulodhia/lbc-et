@@ -1,0 +1,14 @@
+{
+  "scenario": "NOMINAL_HOVER",
+  "robust": "sigma",
+  "robust_param": 0.01,
+  "position_rms_m": 0.0032,
+  "position_peak_m": 0.0102,
+  "position_settling_s": 0.0,
+  "attitude_rms_rad": 0.0,
+  "attitude_peak_rad": 0.0,
+  "mass_adapt_conv_s": 0.09,
+  "mass_final_err_pct": 0.22,
+  "mean_thrust_N": 35.807,
+  "rms_torque_Nm": 0.0
+}

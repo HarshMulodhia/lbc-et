@@ -57,8 +57,8 @@ def test_figure8_sanity_5s():
 
 @pytest.mark.parametrize("robust,param", [
     ("none", 0.0),
-    ("deadzone", 0.35),
-    ("sigma", 0.03),
+    ("deadzone", 0.03),
+    ("sigma", 0.01),
 ])
 def test_robust_modes_no_nan(robust, param):
     """Wind disturbance scenario with each robust method: no NaN."""

@@ -1,14 +1,14 @@
 {
   "scenario": "WIND_DISTURBANCE",
   "robust": "deadzone",
-  "robust_param": 0.35,
-  "position_rms_m": 9.726150574798826e+30,
-  "position_peak_m": 1.2614313890699045e+32,
+  "robust_param": 0.03,
+  "position_rms_m": 0.2294,
+  "position_peak_m": 0.3887,
   "position_settling_s": 30.0,
-  "attitude_rms_rad": 0.0,
-  "attitude_peak_rad": 0.0,
-  "mass_adapt_conv_s": 0.44,
-  "mass_final_err_pct": 45.21,
-  "mean_thrust_N": 4.359806779066696e+31,
-  "rms_torque_Nm": 0.0
+  "attitude_rms_rad": 0.0454,
+  "attitude_peak_rad": 0.0964,
+  "mass_adapt_conv_s": 0.1,
+  "mass_final_err_pct": 26.26,
+  "mean_thrust_N": 36.265,
+  "rms_torque_Nm": 0.0356
 }

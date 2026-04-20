@@ -14,16 +14,16 @@ vehicle:
 controller:
   # Outer translational loop (position/velocity controller)
   # Second-order design: KP = ωn², KD = 2ζωn  (applied in TranslationalMRAC)
-  outer_bandwidth_rads: 2.0   # ωn,p = 2.0 rad/s  → KP = 4.0
-  damping_ratio: 0.9          # ζp   = 0.9         → KD = 3.6
+  outer_bandwidth_rads: 3.0   # tuned for improved trajectory/wind robustness
+  damping_ratio: 1.0          # tuned critical damping
   # Inner attitude loop (geometric controller, independent of outer_bandwidth_rads)
   # Gains derived from τ = -kR·eR - kΩ·eΩ linearised as: J·θ̈ + kΩ·θ̇ + kR·θ = 0
   #   → kR = J·ωn,R²,  kΩ = 2·ζR·J·ωn,R
   # Roll/pitch: ωn,R = 8.0 rad/s, ζR = 0.9, J ≈ [0.105, 0.112] kg·m²
   # Yaw:        ωn,R = 6.0 rad/s, ζR = 0.9, J ≈  0.185 kg·m²
-  inner_kR: [6.7, 7.2, 6.7]
-  inner_kOmega: [1.5, 1.6, 2.0]
-  gamma_T: 2.0
+  inner_kR: [8.04, 8.64, 8.04]
+  inner_kOmega: [1.8, 1.92, 2.4]
+  gamma_T: 1.8
   gamma_R: 1.0
   # Projection bounds: must contain true inverse parameters
   # true θ_T = 1/3.65 ≈ 0.274 kg^-1  → inside [0.1667, 0.5]
