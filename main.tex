@@ -1,294 +1,163 @@
-\documentclass[12pt,a4paper]{article}
+\documentclass[11pt,a4paper]{article}
 
-\usepackage{amsmath,amssymb,bm,booktabs,geometry,hyperref,mathtools,enumitem}
+\usepackage{amsmath,amssymb,bm,booktabs,geometry,enumitem,hyperref}
 \geometry{margin=1in}
-\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
 
-\title{\textbf{Quadrotor Control Under Payload Uncertainty}\\
-In-Depth Methods and Control Logic: Differential Flatness + MRAC}
+\title{\textbf{Quadrotor Control Under Payload Uncertainty}\\End-Term Technical Report}
 \author{Harsh Mulodhia}
 \date{\today}
 
 \begin{document}
 \maketitle
 
-\section{Scope and Objectives}
-This document formalises the method implemented in the project: a cascaded quadrotor controller
-combining
-\begin{enumerate}[leftmargin=2em]
-    \item differential-flatness-based feedforward reference generation,
-    \item model reference adaptive control (MRAC) in translational and rotational loops, and
-    \item robust adaptive modifications (dead-zone, $\sigma$-modification, projection).
+\section{Introduction}
+This project implements a learning-based controller for a 6-DOF quadrotor carrying uncertain payloads. The objective is stable trajectory tracking in PyBullet/ODE simulation when mass and inertia change during operation and when bounded disturbances act on the plant. The implemented architecture combines:
+\begin{enumerate}[leftmargin=1.6em]
+    \item differential-flatness feedforward,
+    \item cascaded translational/rotational MRAC, and
+    \item robust adaptive modifications (dead-zone and $\sigma$-modification with projection bounds).
 \end{enumerate}
-The objective is trajectory tracking under payload-dependent uncertainty in mass and inertia,
-with bounded disturbances.
 
-\section{Notation and Conventions}
-\begin{itemize}[leftmargin=2em]
-    \item World frame basis: $\bm e_x,\bm e_y,\bm e_z$ with gravity $g\bm e_z$.
-    \item Position/velocity: $\bm p\in\mathbb R^3$, $\bm v=\dot{\bm p}$.
-    \item Attitude: $\bm R\in SO(3)$ maps body vectors to world vectors.
-    \item Body angular velocity: $\bm\Omega=(\Omega_x,\Omega_y,\Omega_z)^\top$.
-    \item Inputs: collective thrust $T\ge0$ and torque $\bm\tau=(\tau_\phi,\tau_\theta,\tau_\psi)^\top$.
-    \item Parameter estimates use $\hat{(\cdot)}$, errors use $\tilde{(\cdot)}$.
+\section{Problem Formulation}
+The rigid-body model is
+\begin{align}
+    m\ddot{\bm p} &= -mg\bm e_3 + T\bm R\bm e_3 + \bm d_T, \\
+    \bm J\dot{\bm\Omega} &= -\bm\Omega\times(\bm J\bm\Omega) + \bm\tau + \bm d_R, \\
+    \dot{\bm R} &= \bm R[\bm\Omega]_\times,
+\end{align}
+where $\bm p\in\mathbb R^3$, $\bm R\in SO(3)$, $\bm\Omega\in\mathbb R^3$, input $u=(T,\bm\tau)$, and $\bm d_T,\bm d_R$ are bounded disturbances.
+
+Payload uncertainty is represented through inverse parameters
+\[
+\theta_T=\frac{1}{m},\qquad
+\bm\Theta_R=\big(J_{xx}^{-1},J_{yy}^{-1},J_{zz}^{-1}\big)^\top,
+\]
+with online estimates $\hat\theta_T,\hat{\bm\Theta}_R$.
+
+\textbf{Current configuration used in report (\texttt{config/vehicle.yaml}):}
+\begin{itemize}[leftmargin=1.6em]
+    \item Nominal mass/inertia: $m_0=3.20$ kg, $\bm J_0=\mathrm{diag}(0.090,0.095,0.160)$ kg\,m$^2$
+    \item True plant mass/inertia: $m=3.65$ kg, $\bm J=\mathrm{diag}(0.105,0.112,0.185)$ kg\,m$^2$
+    \item Objective: track smooth references $\sigma=(x_d,y_d,z_d,\psi_d)^\top$ across hover, step, figure-8, mass-step, and wind scenarios.
 \end{itemize}
 
-The skew map is
+\section{Mathematical Framework / Theoretical Analysis}
+\subsection*{Differential flatness mapping}
+With desired acceleration $\bm a_d$ and yaw $\psi_d$:
 \[
-[\bm\Omega]_\times=
-\begin{bmatrix}
-0 & -\Omega_z & \Omega_y\\
-\Omega_z & 0 & -\Omega_x\\
--\Omega_y & \Omega_x & 0
-\end{bmatrix},
-\qquad
-\dot{\bm R}=\bm R[\bm\Omega]_\times.
-\]
-
-\section{Rigid-Body Dynamics and Uncertainty Model}
-\subsection{Actuation map}
-Each rotor thrust is $f_i=k_T\omega_i^2$. Let
-\[
-\bm u=(T,\tau_\phi,\tau_\theta,\tau_\psi)^\top,
+\bm t_d=\bm a_d+g\bm e_3,
 \quad
-\bm\omega^2=(\omega_1^2,\omega_2^2,\omega_3^2,\omega_4^2)^\top,
-\]
-with mixer relation
-\[
-\bm u=\bm\Gamma\,\bm\omega^2,
+\hat{\bm z}_{B,d}=\frac{\bm t_d}{\|\bm t_d\|},
 \quad
-\bm\Gamma=
-\begin{bmatrix}
-k_T & k_T & k_T & k_T\\
--k_Tl & k_Tl & k_Tl & -k_Tl\\
-k_Tl & -k_Tl & k_Tl & -k_Tl\\
--k_Q & k_Q & -k_Q & k_Q
-\end{bmatrix}.
+T_{ff}=m\|\bm t_d\|.
+\]
+The desired attitude is built from $\hat{\bm z}_{B,d}$ and yaw heading $\hat{\bm h}_d=(\cos\psi_d,\sin\psi_d,0)^\top$, then
+\[
+\bm R_d=[\hat{\bm x}_{B,d}\;\hat{\bm y}_{B,d}\;\hat{\bm z}_{B,d}],
+\qquad
+[\bm\Omega_d]_\times=\bm R_d^\top\dot{\bm R}_d.
 \]
 
-\subsection{6-DOF dynamics}
-\begin{align}
- m\ddot{\bm p} &= -mg\bm e_z + T\bm R\bm e_z + \bm d_T, \label{eq:trans}\\
- \bm J\dot{\bm\Omega} &= -\bm\Omega\times(\bm J\bm\Omega)+\bm\tau+\bm d_R, \label{eq:rot}\\
- \dot{\bm R} &= \bm R[\bm\Omega]_\times. \label{eq:kin}
-\end{align}
-$\bm d_T,\bm d_R$ are bounded disturbance terms.
-
-\subsection{Uncertain parameters}
-Unknown payload modifies mass/inertia:
+\subsection*{Translational MRAC (outer loop)}
+Define $\bm e_p=\bm p-\bm p_d$, $\bm e_v=\bm v-\dot{\bm p}_d$, $\bm x_T=[\bm e_p^\top\;\bm e_v^\top]^\top$.
+The implemented gains from the current config are
 \[
-m=m_0+m_L,
+\omega_n=3.0,\;\zeta=1.0,\;\bm K_{P,p}=9\bm I_3,\;\bm K_{D,p}=6\bm I_3.
+\]
+Reference-model matrices:
+\[
+\bm A_{m,p}=\begin{bmatrix}0&\bm I_3\\-9\bm I_3&-6\bm I_3\end{bmatrix},
 \qquad
-m_L\in[0,m_{L,\max}],
+\bm B_{m,p}=\begin{bmatrix}\bm 0\\\bm I_3\end{bmatrix}.
 \]
-\[
-\theta_T=\frac{1}{m},
-\qquad
-\bm\theta_R=\left(J_{xx}^{-1},J_{yy}^{-1},J_{zz}^{-1}\right)^\top.
-\]
-The controller adapts $\hat\theta_T$ and $\hat{\bm\theta}_R$ online.
-
-\section{Differential Flatness Method and Logic}
-\subsection{Flat output}
-The system is flat with
-\[
-\bm\sigma=(x,y,z,\psi)^\top.
-\]
-Given smooth derivatives up to snap, all states and inputs are recovered algebraically.
-
-\subsection{Flatness map}
-Given desired $\bm p_d,\dot{\bm p}_d,\ddot{\bm p}_d$ and yaw $\psi_d$:
-\[
-\bm t_d=\ddot{\bm p}_d+g\bm e_z,
-\quad
-T_{ff}=m\|\bm t_d\|,
-\quad
-\hat{\bm z}_{B,d}=\frac{\bm t_d}{\|\bm t_d\|}.
-\]
-Define heading vector
-\[
-\hat{\bm h}_d=(\cos\psi_d,\sin\psi_d,0)^\top.
-\]
-Construct orthonormal body axes:
-\[
-\hat{\bm y}_{B,d}=\frac{\hat{\bm z}_{B,d}\times\hat{\bm h}_d}{\|\hat{\bm z}_{B,d}\times\hat{\bm h}_d\|},
-\qquad
-\hat{\bm x}_{B,d}=\hat{\bm y}_{B,d}\times\hat{\bm z}_{B,d},
-\]
-\[
-\bm R_d=[\hat{\bm x}_{B,d}\;\hat{\bm y}_{B,d}\;\hat{\bm z}_{B,d}]\in SO(3).
-\]
-Desired angular rates are
-\[
-[\bm\Omega_d]_\times=\bm R_d^\top\dot{\bm R}_d,
-\qquad
-[\dot{\bm\Omega}_d]_\times=\bm R_d^\top\ddot{\bm R}_d-[\bm\Omega_d]_\times^2.
-\]
-In implementation, finite differences of $\bm R_d$ are used for numerical robustness.
-
-\subsection{Logic interpretation}
-\begin{enumerate}[leftmargin=2em]
-    \item Trajectory planner defines $\bm\sigma(t)$.
-    \item Flatness map computes physically consistent feedforward $(T_{ff},\bm R_d,\bm\Omega_d,\dot{\bm\Omega}_d)$.
-    \item MRAC computes stabilising corrections around this feedforward manifold.
-\end{enumerate}
-Thus feedforward handles nominal geometry; adaptation handles payload mismatch.
-
-\section{MRAC Design (Outer and Inner Loops)}
-\subsection{Translational loop}
-Define tracking errors
-\[
-\bm e_p=\bm p-\bm p_d,
-\qquad
-\bm e_v=\bm v-\dot{\bm p}_d,
-\qquad
-\bm x_T=(\bm e_p,\bm e_v)^\top\in\mathbb R^6.
-\]
-Choose second-order reference-model gains $\bm K_{P,p},\bm K_{D,p}$:
-\[
-\dot{\bm x}_{m,p}=\bm A_{m,p}\bm x_{m,p}+\bm B_{m,p}\bm r_p,
-\quad
-\bm A_{m,p}=\begin{bmatrix}0&I\\-\bm K_{P,p}&-\bm K_{D,p}\end{bmatrix},
-\quad
-\bm B_{m,p}=\begin{bmatrix}0\\I\end{bmatrix}.
-\]
-With feedback acceleration
+Control and adaptation laws:
 \[
 \bm a_{fb}=-\bm K_{P,p}\bm e_p-\bm K_{D,p}\bm e_v,
+\quad
+\bm t_{cmd}=\bm a_d+\bm a_{fb}+g\bm e_3,
+\quad
+T_{cmd}=\frac{\|\bm t_{cmd}\|}{\hat\theta_T},
 \]
-command specific force is
 \[
-\bm t_{cmd}=\ddot{\bm p}_d+\bm a_{fb}+g\bm e_z.
+\dot{\hat\theta}_T=\gamma_T\,\bm\phi_T^\top\bm B_{m,p}^\top\bm P_T\bm x_T,
+\quad
+\bm\phi_T=T_{cmd}\bm R\bm e_3,
+\quad
+\gamma_T=1.8,
 \]
-The project implementation maps this to thrust via adaptive inverse mass:
-\[
-T_{cmd}=\frac{\|\bm t_{cmd}\|}{\hat\theta_T}.
-\]
-Using regressor
-\[
-\bm\phi_T=T_{cmd}\bm R\bm e_z,
-\]
-and Lyapunov matrix $\bm P_T$ from
-\[
-\bm A_{m,p}^\top\bm P_T+\bm P_T\bm A_{m,p}=-\bm Q_T,
-\]
-the adaptation law is
-\[
-\dot{\hat\theta}_T=\gamma_T\,\bm\phi_T^\top\bm B_{m,p}^\top\bm P_T\bm x_T.
-\]
+where $\bm P_T$ solves $\bm A_{m,p}^\top\bm P_T+\bm P_T\bm A_{m,p}=-\bm Q_T$ with $\bm Q_T=\mathrm{diag}(3,3,3,1,1,1)$.
 
-\subsection{Rotational loop}
-Geometric attitude/rate errors:
+\subsection*{Rotational MRAC (inner loop)}
+Geometric errors:
 \[
-\bm e_R=\frac{1}{2}(\bm R_d^\top\bm R-\bm R^\top\bm R_d)^\vee,
+\bm e_R=\tfrac{1}{2}(\bm R_d^\top\bm R-\bm R^\top\bm R_d)^\vee,
 \qquad
 \bm e_\Omega=\bm\Omega-\bm R^\top\bm R_d\bm\Omega_d.
 \]
-Torque command is feedforward + feedback:
+Current inner-loop gain matrices:
 \[
-\bm\tau_{ff}=\hat{\bm J}\dot{\bm\Omega}_d+\bm\Omega_d\times(\hat{\bm J}\bm\Omega_d),
-\]
-\[
-\bm\tau_{fb}=-\bm K_R\bm e_R-\bm K_\Omega\bm e_\Omega,
+\bm K_R=\mathrm{diag}(8.04,8.64,8.04),
 \qquad
-\bm\tau_{cmd}=\bm\tau_{ff}+\bm\tau_{fb}.
+\bm K_\Omega=\mathrm{diag}(1.80,1.92,2.40).
 \]
-For diagonal inertia adaptation, define a compact regressor form
+Torque command and adaptation:
 \[
+\bm\tau_{cmd}=\underbrace{\hat{\bm J}\dot{\bm\Omega}_d+\bm\Omega_d\times(\hat{\bm J}\bm\Omega_d)}_{\bm\tau_{ff}}
+-\bm K_R\bm e_R-\bm K_\Omega\bm e_\Omega,
+\]
+\[
+\dot{\hat{\bm\Theta}}_R=\gamma_R\,(\bm\phi_R\odot\bm e_\Omega),
+\quad
 \bm\phi_R=\bm\tau_{cmd}-\bm\Omega\times(\hat{\bm J}\bm\Omega),
-\]
-with elementwise update
-\[
-\dot{\hat{\bm\theta}}_R=\bm\Gamma_R\,(\bm\phi_R\odot\bm e_\Omega).
+\quad
+\gamma_R=1.0.
 \]
 
-\section{Robust Adaptive Logic}
-Pure MRAC may drift under disturbances/non-PE excitation. The project implements:
-
-\subsection{$\sigma$-modification}
-\[
-\dot{\hat\theta}_T\leftarrow \dot{\hat\theta}_T-\sigma_T\gamma_T\hat\theta_T,
-\qquad
-\dot{\hat{\bm\theta}}_R\leftarrow\dot{\hat{\bm\theta}}_R-\sigma_R\bm\Gamma_R\hat{\bm\theta}_R.
-\]
-Leakage prevents unbounded parameter growth.
-
-\subsection{Dead-zone modification}
-If errors are small (noise-dominated), freeze adaptation:
-\[
-\|\bm x_T\|\le\varepsilon\Rightarrow \dot{\hat\theta}_T=0,
-\qquad
-\|[\bm e_R;\bm e_\Omega]\|\le\varepsilon\Rightarrow\dot{\hat{\bm\theta}}_R=0.
-\]
-
-\subsection{Projection}
-Physical bounds are enforced each step:
-\[
-\hat\theta_T\in[1/m_{\max},1/m_{\min}],
-\qquad
-\hat{\bm\theta}_R\in\Theta_R.
-\]
-Implementation uses bounded projection (clipping) to keep estimates feasible.
-
-\section{Discrete-Time Simulation Logic}
-At each timestep $t_k$:
-\begin{enumerate}[leftmargin=2em]
-    \item Generate flat reference $\bm\sigma(t_k)$ and derivatives.
-    \item Compute $(T_{ff},\bm R_d,\bm\Omega_d,\dot{\bm\Omega}_d)$ from flatness map.
-    \item Compute tracking errors $(\bm e_p,\bm e_v,\bm e_R,\bm e_\Omega)$.
-    \item Compute commands $(T_{cmd},\bm\tau_{cmd})$ from MRAC + robust logic.
-    \item Update adaptive states $(\hat\theta_T,\hat{\bm\theta}_R)$.
-    \item Integrate plant dynamics:
-    \begin{align*}
-        \bm p_{k+1} &= \bm p_k + \Delta t\,\bm v_k,\\
-        \bm v_{k+1} &= \bm v_k + \Delta t\,\Big[-g\bm e_z + \theta_T T_{cmd}\bm R_k\bm e_z + \bm d_T\Big],\\
-        \bm\Omega_{k+1} &= \bm\Omega_k + \Delta t\,\bm\theta_R\odot\Big[-\bm\Omega_k\times(\bm J\bm\Omega_k)+\bm\tau_{cmd}+\bm d_R\Big],\\
-        \bm R_{k+1} &= \mathrm{orthonormalize}\!\left(\bm R_k+\Delta t\,\bm R_k[\bm\Omega_k]_\times\right).
-    \end{align*}
-\end{enumerate}
-SVD re-orthonormalisation ensures $\bm R\in SO(3)$ numerically.
-
-\section{Lyapunov Stability Logic}
-A composite candidate follows the project docs:
-\[
-V=\frac{1}{2}\bm x_T^\top\bm P_T\bm x_T
-+k_R\Psi(\bm R_d,\bm R)
-+\frac{1}{2}\bm e_\Omega^\top\bm e_\Omega
-+\frac{1}{2\gamma_T}\tilde\theta_T^2
-+\frac{1}{2}\mathrm{tr}(\tilde{\bm\Theta}_R^\top\bm\Gamma_R^{-1}\tilde{\bm\Theta}_R).
-\]
-Under bounded disturbances and robust adaptation,
-\[
-\dot V\le -\alpha V+\beta,
-\]
-which implies uniformly ultimately bounded (UUB) tracking and bounded parameter estimates.
-When disturbances vanish and PE is satisfied, parameter errors converge to zero.
-
-\section{Implementation Mapping to \texttt{main.py}}
-\begin{itemize}[leftmargin=2em]
-    \item \texttt{\_flat\_reference}: computes $(\bm p_d,\dot{\bm p}_d,\ddot{\bm p}_d,\dddot{\bm p}_d,\ddddot{\bm p}_d,\psi_d,\dot\psi_d,\ddot\psi_d)$.
-    \item \texttt{\_flatness\_map}: computes $(T_{ff},\bm R_d)$ and thrust-direction logic.
-    \item \texttt{MRAC.simulate}: executes cascaded control, adaptation, disturbance injection, and integration.
-    \item \texttt{robust\_method}: selects baseline, dead-zone, or $\sigma$-modified adaptation.
-    \item Plot functions provide comparative analysis of tracking, parameter error, and control effort.
+\subsection*{Robust adaptive modifications}
+\begin{itemize}[leftmargin=1.6em]
+    \item Dead-zone: freeze adaptation if $\|\bm x_T\|\le\varepsilon$ or $\|[\bm e_R;\bm e_\Omega]\|\le\varepsilon$.
+    \item $\sigma$-modification: subtract leakage terms $\sigma\gamma_T\hat\theta_T$ and $\sigma\gamma_R\hat{\bm\Theta}_R$.
+    \item Projection bounds (current config):
+    \[
+    \hat\theta_T\in[0.1667,0.5000],
+    \quad
+    \hat{\bm\Theta}_R\in[5,25]\times[5,25]\times[3,15].
+    \]
 \end{itemize}
 
-\section{Practical Design Notes}
-\begin{enumerate}[leftmargin=2em]
-    \item Inner-loop gains should exceed outer-loop bandwidth for cascade separation.
-    \item Larger adaptation gains improve convergence speed but increase oscillation risk.
-    \item $\sigma$ too large increases steady-state parameter bias; too small allows drift.
-    \item Dead-zone threshold should exceed noise floor but remain below performance-error scale.
-    \item Projection bounds should reflect physically plausible payload and inertia limits.
+\section{Implementation Methodology}
+The simulation loop executes at $\Delta t=0.01$ s for up to 40 s:
+\begin{enumerate}[leftmargin=1.6em]
+    \item Generate flat-output reference and derivatives.
+    \item Compute $(T_{ff},\bm R_d,\bm\Omega_d,\dot{\bm\Omega}_d)$.
+    \item Compute outer-loop command and update $\hat\theta_T$.
+    \item Compute inner-loop torque and update $\hat{\bm\Theta}_R$.
+    \item Apply robust modification (none / deadzone / sigma).
+    \item Integrate rigid-body dynamics and re-orthonormalize $\bm R$.
 \end{enumerate}
+Repository modules used: \texttt{src/flatness.py}, \texttt{src/controllers.py}, \texttt{src/experiments.py}, and \texttt{src/scenarios.py}.
 
-\section{References}
-\begin{enumerate}[leftmargin=2em]
-    \item K. S. Narendra and A. M. Annaswamy, \emph{Stable Adaptive Systems}, 1989.
-    \item P. A. Ioannou and J. Sun, \emph{Robust Adaptive Control}, 1996.
-    \item E. Lavretsky and K. A. Wise, \emph{Robust and Adaptive Control}, 2013.
-    \item T. Lee, M. Leok, and N. H. McClamroch, ``Geometric Tracking Control of a Quadrotor UAV on SE(3),'' 2010.
-    \item D. Mellinger and V. Kumar, ``Minimum snap trajectory generation and control for quadrotors,'' 2011.
-\end{enumerate}
+\section{Numerical Examples}
+The benchmark set includes 7 scenarios (each run with robust modes \texttt{none}, \texttt{deadzone}, \texttt{sigma}):
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ID & Scenario & Key stress condition \\
+\midrule
+0 & Baseline sinusoid & Multi-frequency tracking \\
+1 & Nominal hover & Steady-state accuracy \\
+2 & Step position & Transient response \\
+3 & Figure-8 & Coupled aggressive motion \\
+4 & Mass step at hover & +0.5 kg payload at 5 s \\
+5 & Mass step in trajectory & +0.3 kg at 10 s, remove at 20 s \\
+6 & Wind disturbance & Sinusoidal force disturbance \\
+\bottomrule
+\end{tabular}
+\end{center}
+Batch defaults for robust tuning are $\varepsilon=0.03$ (dead-zone) and $\sigma=0.01$.
+
+\section{Discussion}
+The implemented flatness + MRAC architecture is aligned with the end-term requirement: mathematical modeling, controller mapping, robustness analysis, and simulation implementation in PyBullet/ODE. Using current tuned gains ($\omega_n=3$, updated inner-loop matrices, and bounded adaptive parameters), the controller is configured to maintain bounded tracking/adaptation under payload jumps and wind disturbances. The robust modifications reduce parameter drift in disturbance-dominated and non-persistently exciting regimes, while projection preserves physically meaningful estimates.
 
 \end{document}
