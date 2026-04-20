@@ -12,7 +12,7 @@ from .types import (
     VehicleState, VehicleConfig, ControllerConfig, SimConfig,
     AdaptiveState, ControlOutput,
 )
-from .flatness import flatness_map
+from .flatness import flatness_map, rotation_from_thrust_vector
 from .controllers import TranslationalMRAC, RotationalMRAC, RobustMethod
 from .dynamics import step_dynamics
 from .scenarios import Scenario
@@ -93,6 +93,10 @@ def run_experiment(
             state, ref, ff, adaptive, dt, robust=robust, robust_param=robust_param
         )
         T_cmd = trans_out.T_cmd
+
+        # Use commanded thrust vector to define desired attitude for feedback
+        if trans_out.t_cmd_vec is not None:
+            ff.R_d = rotation_from_thrust_vector(trans_out.t_cmd_vec, ref.psi_d)
 
         # Inner loop: rotational MRAC → tau_cmd
         rot_out, adaptive = rot_ctrl.compute(
