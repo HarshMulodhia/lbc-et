@@ -16,14 +16,12 @@ from .types import VehicleState, ControlOutput, VehicleConfig
 from .utils.math_utils import skew, orthonormalize
 
 _EZ = np.array([0.0, 0.0, 1.0])
-_G = 9.81
-
-
 def step_dynamics(
     state: VehicleState,
     control: ControlOutput,
     config: VehicleConfig,
     dt: float,
+    gravity: float = 9.81,
     d_p: NDArray | None = None,
     d_tau: NDArray | None = None,
 ) -> VehicleState:
@@ -55,7 +53,7 @@ def step_dynamics(
     T_cmd, tau_cmd = control.T_cmd, control.tau_cmd
 
     # Translational dynamics
-    a = -_G * _EZ + theta_T_true * (T_cmd * (R @ _EZ)) + d_p
+    a = -gravity * _EZ + theta_T_true * (T_cmd * (R @ _EZ)) + d_p
     p_new = p + dt * v
     v_new = v + dt * a
 

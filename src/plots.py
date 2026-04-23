@@ -26,7 +26,9 @@ plt.rcParams.update({
 
 def _save(fig: plt.Figure, path: Path) -> None:
     fig.tight_layout()
-    out = Path(str(path).rstrip(".pdf") + ".pdf")
+    out = Path(path)
+    if out.suffix.lower() != ".pdf":
+        out = out.with_suffix(".pdf")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, format="pdf", bbox_inches="tight")
     plt.close(fig)
@@ -34,7 +36,7 @@ def _save(fig: plt.Figure, path: Path) -> None:
 
 # ── Legacy plots (matching original main.py) ────────────────────────────────
 
-def plot_q1b(res: dict, out_dir: Path) -> None:
+def plot_q1b(res: dict, out_dir: Path, fname: str = "q1b_mrac.pdf") -> None:
     t = res["t"]
     fig, axes = plt.subplots(4, 1, figsize=(10, 12), sharex=True)
     fig.suptitle(
@@ -59,7 +61,7 @@ def plot_q1b(res: dict, out_dir: Path) -> None:
     axes[3].set_xlabel("Time (s)")
     axes[3].legend(loc="best"); axes[3].grid(True, alpha=0.3)
 
-    _save(fig, out_dir / "q1b_mrac.pdf")
+    _save(fig, out_dir / fname)
 
 
 def plot_q1c(results_dict: dict, out_dir: Path) -> None:

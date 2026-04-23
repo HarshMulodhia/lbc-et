@@ -1,5 +1,5 @@
 <?xml version="1.0" ?>
-<!-- Research-grade quadrotor URDF for PyBullet simulation.
+<!-- Quadrotor URDF for PyBullet simulation.
      Base inertial parameters are aligned with VehicleConfig true parameters at runtime
      via changeDynamics() in src/sim/pybullet_backend.py, so the <inertial> values
      here only serve as a fallback.

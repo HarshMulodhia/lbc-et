@@ -6,8 +6,8 @@ Usage
     python -m src.sim.run_scenario --scenario 4
 
 # Sigma-modification with custom config:
-    python -m src.sim.run_scenario --scenario 4 --robust sigma --param 0.03 \\
-        --config config/vehicle.yaml
+    python -m src.sim.run_scenario --scenario 4 --robust sigma \\
+        --config config/vehicle.yaml --robust-config config/robust_params.yaml
 
 # Run all scenarios:
     python -m src.sim.run_scenario --scenario all
@@ -17,6 +17,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -26,7 +27,7 @@ sys.path.insert(0, str(_ROOT))
 
 from src.scenarios import ScenarioID, get_scenario, ALL_SCENARIOS
 from src.types import VehicleConfig, ControllerConfig, SimConfig
-from src.experiments import run_experiment
+from src.experiments import run_experiment, run_experiment_pybullet
 from src.plots import (
     plot_q1b,
     plot_trajectory_3d,
@@ -41,6 +42,8 @@ from src.utils.metrics import (
     compute_adaptation_metrics,
     compute_control_effort,
 )
+
+DEFAULT_ROBUST_CONFIG = _ROOT / "config" / "robust_params.yaml"
 
 
 def load_config(
@@ -69,6 +72,14 @@ def load_config(
         vehicle.inertia_kgm2 = np.array(v["inertia_kgm2"], dtype=float)
     if "true_inertia_kgm2" in v:
         vehicle.true_inertia_kgm2 = np.array(v["true_inertia_kgm2"], dtype=float)
+    if "arm_length_m" in v:
+        vehicle.arm_length_m = float(v["arm_length_m"])
+    if "k_thrust" in v:
+        vehicle.k_thrust = float(v["k_thrust"])
+    if "k_torque" in v:
+        vehicle.k_torque = float(v["k_torque"])
+    if "max_rotor_speed_rads" in v:
+        vehicle.max_rotor_speed_rads = float(v["max_rotor_speed_rads"])
 
     c = cfg.get("controller", {})
     if "outer_bandwidth_rads" in c:
@@ -97,8 +108,54 @@ def load_config(
         sim.dt = float(s["dt_s"])
     if "duration_s" in s:
         sim.duration = float(s["duration_s"])
+    if "gravity_mps2" in s:
+        sim.gravity = float(s["gravity_mps2"])
 
     return vehicle, ctrl, sim
+
+
+def _load_yaml(path: Path | None) -> dict[str, Any]:
+    if path is None or not path.exists():
+        return {}
+    try:
+        import yaml  # type: ignore[import]
+    except ImportError:
+        print("Warning: PyYAML not installed; using default config.", file=sys.stderr)
+        return {}
+    with open(path) as f:
+        return yaml.safe_load(f) or {}
+
+
+def load_robust_config(config_path: Path | None) -> dict[str, dict[str, float]]:
+    """Load per-scenario robust parameters from YAML."""
+    cfg = _load_yaml(config_path)
+    scenarios = cfg.get("scenarios", {})
+    out: dict[str, dict[str, float]] = {}
+    for key, values in scenarios.items():
+        if not isinstance(values, dict):
+            continue
+        out[str(key)] = {
+            "epsilon": float(values.get("epsilon", 0.03)),
+            "alpha": float(values.get("alpha", 0.01)),
+        }
+    return out
+
+
+def resolve_robust_param(
+    sid: ScenarioID,
+    robust: str,
+    robust_cfg: dict[str, dict[str, float]] | None = None,
+) -> float:
+    """Return the parameter for the chosen robust method and scenario."""
+    if robust == "none":
+        return 0.0
+    robust_cfg = robust_cfg or {}
+    scenario_cfg = robust_cfg.get(str(int(sid))) or robust_cfg.get(sid.name.lower()) or {}
+    if robust == "deadzone":
+        return float(scenario_cfg.get("epsilon", 0.03))
+    if robust == "sigma":
+        return float(scenario_cfg.get("alpha", 0.01))
+    raise ValueError(f"Unsupported robust method: {robust}")
 
 
 def run_one(
@@ -107,18 +164,32 @@ def run_one(
     ctrl: ControllerConfig,
     sim: SimConfig,
     robust: str,
-    robust_param: float,
     out_dir: Path,
+    robust_cfg: dict[str, dict[str, float]] | None = None,
+    backend: str = "ode",
+    use_gui: bool = False,
 ) -> dict:
     """Run a single scenario, save metrics JSON and plots."""
     scenario = get_scenario(sid, vehicle)
     sim_run = SimConfig(dt=sim.dt, duration=scenario.duration, gravity=sim.gravity)
+    robust_param = resolve_robust_param(sid, robust, robust_cfg)
 
-    print(f"  [{sid.value}] {scenario.name}  (robust={robust}, param={robust_param}) ...")
-    res = run_experiment(
-        scenario, vehicle, ctrl, sim_run,
-        robust=robust, robust_param=robust_param,
+    print(
+        f"  [{sid.value}] {scenario.name}  "
+        f"(backend={backend}, robust={robust}, param={robust_param}) ..."
     )
+    if backend == "ode":
+        res = run_experiment(
+            scenario, vehicle, ctrl, sim_run,
+            robust=robust, robust_param=robust_param,
+        )
+    elif backend == "pybullet":
+        res = run_experiment_pybullet(
+            scenario, vehicle, ctrl, sim_run,
+            robust=robust, robust_param=robust_param, use_gui=use_gui,
+        )
+    else:
+        raise ValueError(f"Unsupported backend: {backend}")
 
     # Metrics
     pos_m = compute_position_metrics(res["t"], res["e_p"])
@@ -130,6 +201,7 @@ def run_one(
 
     metrics = {
         "scenario": sid.name,
+        "backend": backend,
         "robust": robust,
         "robust_param": robust_param,
         "position_rms_m": round(pos_m.rms_error, 4),
@@ -145,11 +217,11 @@ def run_one(
     mpath = out_dir / f"scenario_{sid.value}_metrics.json"
     with open(mpath, "w") as f:
         json.dump(metrics, f, indent=2)
-    print(f"    Metrics → {mpath}")
+    print(f"    Metrics -> {mpath}")
 
     # Plots
     sn = f"s{sid.value}"
-    plot_q1b(res, out_dir)
+    plot_q1b(res, out_dir, fname=f"{sn}_q1b_mrac")
     plot_trajectory_3d(
         res, f"Scenario {sid.value}: 3D Trajectory", f"{sn}_trajectory_3d", out_dir
     )
@@ -177,14 +249,16 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--scenario", type=str, default="0",
                         help="Scenario number 0–6 or 'all'")
-    parser.add_argument("--backend", choices=["ode"], default="ode",
-                        help="Simulation backend (pybullet requires URDF)")
+    parser.add_argument("--backend", choices=["ode", "pybullet"], default="ode",
+                        help="Simulation backend")
+    parser.add_argument("--gui", action="store_true",
+                        help="Enable PyBullet GUI (used with --backend pybullet)")
     parser.add_argument("--config", type=Path, default=None,
                         help="Path to YAML config file")
+    parser.add_argument("--robust-config", type=Path, default=DEFAULT_ROBUST_CONFIG,
+                        help="Path to YAML robust-parameter config")
     parser.add_argument("--robust", choices=["none", "deadzone", "sigma"],
-                        default="none")
-    parser.add_argument("--param", type=float, default=0.0,
-                        help="Robust modification parameter (epsilon or sigma)")
+                        default="sigma")
     parser.add_argument("--output", type=Path, default=Path("results"),
                         help="Output directory for plots and metrics")
     args = parser.parse_args(argv)
@@ -193,10 +267,15 @@ def main(argv: list[str] | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     vehicle, ctrl, sim = load_config(args.config)
+    robust_cfg = load_robust_config(args.robust_config)
 
     sids = ALL_SCENARIOS if args.scenario == "all" else [ScenarioID(int(args.scenario))]
     for sid in sids:
-        run_one(sid, vehicle, ctrl, sim, args.robust, args.param, out_dir)
+        run_one(
+            sid, vehicle, ctrl, sim, args.robust, out_dir,
+            robust_cfg=robust_cfg,
+            backend=args.backend, use_gui=args.gui,
+        )
 
     print(f"\nDone. Results saved to {out_dir}/")
 

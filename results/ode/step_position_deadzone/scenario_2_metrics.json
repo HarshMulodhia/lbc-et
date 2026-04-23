@@ -1,0 +1,15 @@
+{
+  "scenario": "STEP_POSITION",
+  "backend": "ode",
+  "robust": "deadzone",
+  "robust_param": 0.03,
+  "position_rms_m": 0.4789,
+  "position_peak_m": 2.0001,
+  "position_settling_s": 15.0,
+  "attitude_rms_rad": 0.3493,
+  "attitude_peak_rad": 0.964,
+  "mass_adapt_conv_s": 0.1,
+  "mass_final_err_pct": 32.5,
+  "mean_thrust_N": 37.394,
+  "rms_torque_Nm": 1.0087
+}
