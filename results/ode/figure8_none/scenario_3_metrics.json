@@ -1,0 +1,15 @@
+{
+  "scenario": "FIGURE8",
+  "backend": "ode",
+  "robust": "none",
+  "robust_param": 0.0,
+  "position_rms_m": 0.061,
+  "position_peak_m": 0.2928,
+  "position_settling_s": 13.58,
+  "attitude_rms_rad": 0.0952,
+  "attitude_peak_rad": 0.7991,
+  "mass_adapt_conv_s": 0.01,
+  "mass_final_err_pct": 0.54,
+  "mean_thrust_N": 35.941,
+  "rms_torque_Nm": 0.4322
+}

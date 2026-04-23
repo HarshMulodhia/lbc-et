@@ -44,6 +44,7 @@ class ControlOutput:
     """Control commands (§3.4)."""
     T_cmd: float        # collective thrust [N]
     tau_cmd: NDArray    # (3,) torque command [N·m]
+    t_cmd_vec: NDArray | None = None  # commanded specific-force vector in world frame
 
 
 @dataclass
@@ -78,21 +79,23 @@ class VehicleConfig:
 @dataclass
 class ControllerConfig:
     """MRAC and reference-model gains (docs/03_mrac_robust.md §8)."""
-    outer_bandwidth_rads: float = 1.8
-    damping_ratio: float = 0.85
-    inner_kR: NDArray = field(default_factory=lambda: np.array([5.0, 5.0, 3.0]))
-    inner_kOmega: NDArray = field(default_factory=lambda: np.array([2.0, 2.0, 1.4]))
+    outer_bandwidth_rads: float = 2.0
+    damping_ratio: float = 0.9
+    inner_kR: NDArray = field(default_factory=lambda: np.array([6.7, 7.2, 6.7]))
+    inner_kOmega: NDArray = field(default_factory=lambda: np.array([1.5, 1.6, 2.0]))
     gamma_T: float = 2.0
     gamma_R: float = 1.0
-    # Projection bounds (inverse mass range)
-    theta_T_min: float = 1.0 / 3.0
-    theta_T_max: float = 1.0 / 0.7
-    # Projection bounds (inverse inertia per axis)
+    # Projection bounds (inverse mass range).
+    # True θ_T = 1/3.65 ≈ 0.274 kg^-1, which lies inside [0.1667, 0.5].
+    theta_T_min: float = 1.0 / 6.0
+    theta_T_max: float = 1.0 / 2.0
+    # Projection bounds (inverse inertia per axis).
+    # True Θ_R = 1/[0.105, 0.112, 0.185] ≈ [9.52, 8.93, 5.41], inside bounds below.
     theta_R_min: NDArray = field(
-        default_factory=lambda: 1.0 / np.array([0.070, 0.070, 0.100])
+        default_factory=lambda: np.array([5.0, 5.0, 3.0])
     )
     theta_R_max: NDArray = field(
-        default_factory=lambda: 1.0 / np.array([0.010, 0.010, 0.015])
+        default_factory=lambda: np.array([25.0, 25.0, 15.0])
     )
 
 

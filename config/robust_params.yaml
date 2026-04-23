@@ -1,0 +1,22 @@
+scenarios:
+  "0":
+    epsilon: 0.03
+    alpha: 0.01
+  "1":
+    epsilon: 0.02
+    alpha: 0.01
+  "2":
+    epsilon: 0.03
+    alpha: 0.01
+  "3":
+    epsilon: 0.03
+    alpha: 0.01
+  "4":
+    epsilon: 0.03
+    alpha: 0.01
+  "5":
+    epsilon: 0.03
+    alpha: 0.01
+  "6":
+    epsilon: 0.03
+    alpha: 0.01

@@ -107,7 +107,7 @@ class TranslationalMRAC:
             theta_hat_T=theta_T_hat_new,
             Theta_hat_R=Theta_hat_R.copy(),
         )
-        return ControlOutput(T_cmd=float(T_k), tau_cmd=np.zeros(3)), new_adaptive
+        return ControlOutput(T_cmd=float(T_k), tau_cmd=np.zeros(3), t_cmd_vec=t_cmd), new_adaptive
 
 
 class RotationalMRAC:
@@ -184,4 +184,4 @@ class RotationalMRAC:
             theta_hat_T=theta_T_hat,
             Theta_hat_R=Theta_hat_R_new,
         )
-        return ControlOutput(T_cmd=float(T_cmd), tau_cmd=tau_k), new_adaptive
+        return ControlOutput(T_cmd=float(T_cmd), tau_cmd=tau_k, t_cmd_vec=None), new_adaptive

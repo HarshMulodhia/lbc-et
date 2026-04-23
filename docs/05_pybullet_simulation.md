@@ -211,6 +211,14 @@ python -m src.sim.run_scenario --scenario 4 --config config/vehicle.yaml --outpu
 python scripts/run_all_scenarios.py --config config/vehicle.yaml --output_dir results/
 ```
 
+The batch script executes a full robust-method matrix for each scenario:
+
+* `robust=none`, parameter `0.0`
+* `robust=deadzone`, parameter `epsilon=0.03`
+* `robust=sigma`, parameter `sigma=0.01`
+
+This produces `3 × N_scenarios` result folders (`N_scenarios = 7` by default).
+
 ---
 
 ## 7. Model Fidelity Assumptions and Limitations

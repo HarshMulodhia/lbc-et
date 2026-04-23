@@ -94,20 +94,73 @@ main.py             – legacy single-file script (unchanged)
 
 ```bash
 # Scenario 0 – baseline sinusoid, no robust mod
-python -m src.sim.run_scenario --scenario 0
+python -m src.sim.run_scenario --scenario 0 --robust none
 
 # Scenario 4 – mass-step at hover, sigma-modification
-python -m src.sim.run_scenario --scenario 4 --robust sigma --param 0.03 \
+python -m src.sim.run_scenario --scenario 4 --robust sigma \
     --config config/vehicle.yaml --output results/
+
+# Scenario 3 in PyBullet backend (headless)
+python -m src.sim.run_scenario --scenario 3 --backend pybullet \
+    --config config/vehicle.yaml --output results/
+
+# Scenario 1 in PyBullet with GUI
+python -m src.sim.run_scenario --scenario 1 --backend pybullet --gui
 
 # All scenarios
 python -m src.sim.run_scenario --scenario all
 ```
 
+## Parameter usage audit (docs vs implementation)
+
+The controller and simulation parameters documented in `docs/03_mrac_robust.md`,
+`docs/04_integration_design.md`, and `docs/05_pybullet_simulation.md` are wired as follows:
+
+- **Translational gains**: `outer_bandwidth_rads`, `damping_ratio` are used to build
+  `K_P_p = ω_n^2 I`, `K_D_p = 2ζω_n I`, and `A_m_p`, `B_m_p`, `P_p`.
+- **Rotational gains**: `inner_kR`, `inner_kOmega` are used directly in geometric
+  rotational feedback.
+- **Adaptive gains**: `gamma_T`, `gamma_R` drive translation/rotation update laws.
+- **Projection bounds**: `theta_T_min/max`, `theta_R_min/max` are enforced every step.
+- **Vehicle/mixer params**: `arm_length_m`, `k_thrust`, `k_torque`,
+  `max_rotor_speed_rads` are loaded from YAML and used by the PyBullet mixer model.
+- **Plant params**: nominal and true mass/inertia (`mass_kg`, `true_mass_kg`,
+  `inertia_kgm2`, `true_inertia_kgm2`) are loaded and used in control initialisation and
+  plant dynamics.
+- **Simulation params**: `dt_s`, `duration_s`, and `gravity_mps2` are loaded into
+  `SimConfig`; gravity is used in ODE dynamics and PyBullet uses standard gravity setup.
+
+## Output naming convention
+
+Each run now saves scenario-scoped files so repeated runs are easier to compare:
+
+- `scenario_<id>_metrics.json`
+- `s<id>_q1b_mrac.pdf`
+- `s<id>_trajectory_3d.pdf`
+- `s<id>_attitude_errors.pdf`
+- `s<id>_param_estimates.pdf`
+- `s<id>_control_effort.pdf`
+- `s<id>_pos_errors.pdf`
+
+Notes:
+- The default CLI robust mode is `sigma`; each scenario's `alpha` value is loaded from
+  `config/robust_params.yaml`.
+- For `deadzone`, the CLI loads the scenario-specific `epsilon` from the same file.
+- Use `--robust none` for pure-MRAC drift comparisons.
+
 ## Run all paper benchmarks
 
 ```bash
+# Runs every scenario with each robust mode:
+#   none, deadzone (epsilon from config/robust_params.yaml),
+#   sigma (alpha from config/robust_params.yaml)
+# Outputs are automatically separated by backend:
+#   results/ode/... or results/pybullet/...
 python scripts/run_all_scenarios.py --config config/vehicle.yaml --output_dir results/
+
+# Run the same benchmark matrix in PyBullet (goes to results/pybullet/)
+python scripts/run_all_scenarios.py --backend pybullet --config config/vehicle.yaml \
+    --output_dir results/
 ```
 
 ## Run tests
