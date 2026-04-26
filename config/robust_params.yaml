@@ -1,17 +1,20 @@
 # Per-scenario robust-modification parameters.
 #
-# FIX B: Reduced alpha (sigma-mod leak) from 0.01 to 0.0005 for all scenarios.
+# IMPORTANT: This file is loaded by run_scenario.py and run_all_scenarios.py.
+# Passing --robust-config or robust_param manually can OVERRIDE these values.
+# Using robust_param=0.05 (sigma) will cause theta_hat_T to drift aggressively
+# toward the projection bound and produce divergent PyBullet runs.
 #
-# With gamma_T = 2.0, sigma = 0.01 gave a decay time-constant of
-#   tau = 1 / (sigma * gamma_T) = 50 s
-# on a 40 s run.  theta_hat_T therefore drifted from its initial value
-# (1/3.65 = 0.274) toward the old projection floor (1/6 = 0.1667), producing
-# T_k_raw = 9.81 / 0.1667 = 58.8 N which exceeded the 3-g thrust clamp and
-# permanently saturated thrust, preventing any adaptation.
+# Alpha (sigma-modification leak) is tuned so the decay time constant
+#   tau = 1 / (alpha * gamma_T)
+# is much larger than the 40 s simulation duration, making sigma-mod a gentle
+# bounded-ness guarantee rather than a dominant drift term.
 #
-# With sigma = 0.0005 the decay time-constant is 1000 s -- sigma-mod acts as
-# a gentle leak that keeps estimates bounded without pulling them away from
-# the true value during the 40-s run.
+# With gamma_T = 1.8 and alpha = 0.0005:
+#   tau = 1 / (0.0005 * 1.8) = 1111 s  >> 40 s  (safe)
+#
+# With gamma_T = 1.8 and alpha = 0.05 (WRONG):
+#   tau = 1 / (0.05  * 1.8) =   11 s  << 40 s  (causes divergence)
 #
 # epsilon: dead-zone half-width [m] for the dead-zone robust modification.
 # alpha:   leak coefficient for sigma-modification (dimensionless).
