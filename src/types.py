@@ -86,16 +86,22 @@ class ControllerConfig:
     gamma_T: float = 2.0
     gamma_R: float = 1.0
     # Projection bounds (inverse mass range).
-    # True θ_T = 1/3.65 ≈ 0.274 kg^-1, which lies inside [0.1667, 0.5].
-    theta_T_min: float = 1.0 / 6.0
-    theta_T_max: float = 1.0 / 2.0
+    # FIX C: lower theta_T_min from 1/6 to 1/10 so the projection floor
+    # corresponds to an apparent mass of 10 kg (generous upper payload limit).
+    # If theta_T_min were 1/6=0.1667 and the sigma-mod leak drove theta_hat_T
+    # to the floor, T_k_raw = g/0.1667 = 58.8 N which exceeds the 3g clamp
+    # and permanently saturates thrust, killing adaptation entirely.
+    # theta_T_max raised to 1/1=1.0 to accommodate very light vehicles.
+    theta_T_min: float = 1.0 / 10.0   # corresponds to max apparent mass of 10 kg
+    theta_T_max: float = 1.0 / 1.0    # corresponds to min apparent mass of 1 kg
     # Projection bounds (inverse inertia per axis).
-    # True Θ_R = 1/[0.105, 0.112, 0.185] ≈ [9.52, 8.93, 5.41], inside bounds below.
+    # Widened symmetrically to match the relaxed mass bounds.
+    # True Θ_R = 1/[0.105, 0.112, 0.185] ≈ [9.52, 8.93, 5.41], well inside.
     theta_R_min: NDArray = field(
-        default_factory=lambda: np.array([5.0, 5.0, 3.0])
+        default_factory=lambda: np.array([2.0, 2.0, 1.0])
     )
     theta_R_max: NDArray = field(
-        default_factory=lambda: np.array([25.0, 25.0, 15.0])
+        default_factory=lambda: np.array([40.0, 40.0, 25.0])
     )
 
 

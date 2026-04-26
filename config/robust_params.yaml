@@ -1,22 +1,40 @@
+# Per-scenario robust-modification parameters.
+#
+# FIX B: Reduced alpha (sigma-mod leak) from 0.01 to 0.0005 for all scenarios.
+#
+# With gamma_T = 2.0, sigma = 0.01 gave a decay time-constant of
+#   tau = 1 / (sigma * gamma_T) = 50 s
+# on a 40 s run.  theta_hat_T therefore drifted from its initial value
+# (1/3.65 = 0.274) toward the old projection floor (1/6 = 0.1667), producing
+# T_k_raw = 9.81 / 0.1667 = 58.8 N which exceeded the 3-g thrust clamp and
+# permanently saturated thrust, preventing any adaptation.
+#
+# With sigma = 0.0005 the decay time-constant is 1000 s -- sigma-mod acts as
+# a gentle leak that keeps estimates bounded without pulling them away from
+# the true value during the 40-s run.
+#
+# epsilon: dead-zone half-width [m] for the dead-zone robust modification.
+# alpha:   leak coefficient for sigma-modification (dimensionless).
+
 scenarios:
   "0":
     epsilon: 0.03
-    alpha: 0.01
+    alpha: 0.0005
   "1":
     epsilon: 0.02
-    alpha: 0.01
+    alpha: 0.0005
   "2":
     epsilon: 0.03
-    alpha: 0.01
+    alpha: 0.0005
   "3":
     epsilon: 0.03
-    alpha: 0.01
+    alpha: 0.0005
   "4":
-    epsilon: 0.03
-    alpha: 0.01
+    epsilon: 0.05
+    alpha: 0.0005
   "5":
-    epsilon: 0.03
-    alpha: 0.01
+    epsilon: 0.05
+    alpha: 0.0005
   "6":
     epsilon: 0.03
-    alpha: 0.01
+    alpha: 0.0005
