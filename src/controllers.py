@@ -98,8 +98,13 @@ class TranslationalMRAC:
         # Adaptation signal (eq. M11)
         x_T = np.hstack((e_p, e_v))
         psi_T = self.Bm_p.T @ (self.P_p @ x_T)      # (3,)
-        phi_T = T_k * (state.R @ _EZ)                # (3,) — use clamped T_k
-        theta_T_dot = self.ctrl.gamma_T * float(phi_T @ psi_T)
+        phi_T = T_k * (state.R @ _EZ)               # (3,) — use clamped T_k
+
+        # CORE FIX: sign of adaptation. The Lyapunov derivative requires
+        #   θ̇̂_T = -γ_T φ_Tᵀ ψ_T   (minus sign), so that θ̃_T (tilde) decreases
+        # along trajectories. The previous implementation used a '+' sign,
+        # which drove θ̂_T toward the projection bound instead of the true value.
+        theta_T_dot = -self.ctrl.gamma_T * float(phi_T @ psi_T)
 
         # Robust modifications
         if robust == "deadzone":
