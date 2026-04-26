@@ -47,8 +47,12 @@ class TranslationalMRAC:
         self.KD_p = (2.0 * zeta * wn) * np.eye(3)
 
         # Reference model A_m_p (6×6) and B_m_p (6×3) — eq. M2
-        A2 = np.array([[0.0, 1.0], [-wn ** 2, -2.0 * zeta * wn]])
-        self.Am_p = scipy.linalg.block_diag(A2, A2, A2)
+        # Correct block structure for x_T = [e_p, e_v] = [px,py,pz,vx,vy,vz]
+        #   ẋ_T = [ė_p, ė_v] = [e_v, -K_P e_p - K_D e_v]
+        self.Am_p = np.block([
+            [np.zeros((3, 3)), np.eye(3)],
+            [-self.KP_p,       -self.KD_p],
+        ])
         self.Bm_p = np.vstack([np.zeros((3, 3)), np.eye(3)])
 
         # Lyapunov P_T: A_m_pᵀ P_T + P_T A_m_p = -Q_T
