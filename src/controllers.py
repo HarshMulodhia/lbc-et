@@ -1,38 +1,42 @@
 """Translational and rotational MRAC loops.
 
 Implements the control laws from docs/03_mrac_robust.md:
-  - TranslationalMRAC: outer loop, adapts \u03b8\u0302_T = 1/m\u0302  (eq. M11/M13/M18)
-  - RotationalMRAC:    inner loop, adapts \u0398\u0302_R = (J\u0302xx\u207b\u00b9,J\u0302yy\u207b\u00b9,J\u0302zz\u207b\u00b9)  (eq. M12)
+  - TranslationalMRAC: outer loop, adapts θ̂_T = 1/m̂  (eq. M11/M13/M18)
+  - RotationalMRAC:    inner loop, adapts Θ̂_R = (Ĵxx⁻¹,Ĵyy⁻¹,Ĵzz⁻¹)  (eq. M12)
 
 Reference model matrices A_m, B_m, P are named to match the docs and main.tex.
 
 Sign convention and normalization
 ----------------------------------
 Tracking error:  x_T = [e_p, e_v] = [p - p_d, v - v_d]  (actual MINUS desired)
-Angular error:   e_\u03a9 = \u03a9 - R^T R_d \u03a9_d             (actual MINUS desired)
+Angular error:   e_Ω = Ω - R^T R_d Ω_d             (actual MINUS desired)
 
-With these conventions the Lyapunov analysis (V = x^T P x / 2 + \u03b8\u0303^2 / (2\u03b3))
+With these conventions the Lyapunov analysis (V = x^T P x / 2 + θ̃^2 / (2γ))
 yields:
 
-  d\u03b8\u0302_T/dt = +\u03b3_T * (\u03c6_T^T \u03c8_T)  / (1 + ||\u03c6_T||^2)       (M11-norm)
-  d\u0398\u0302_R/dt = -\u03b3_R * (\u03c6_R \u2299 e_\u03a9)   / (1 + ||\u03c6_R||^2)       (M12-norm)
+  dθ̂_T/dt = -γ_T * (φ_T^T ψ_T)  / (1 + ||φ_T||^2)       (M11-norm)
+  dΘ̂_R/dt = -γ_R * (φ_R ⊙ e_Ω)   / (1 + ||φ_R||^2)       (M12-norm)
 
-where \u03c8_T = B_m^T P x_T  (shape 3) and \u03c6_T = T_k R e_z  (shape 3).
+where ψ_T = B_m^T P x_T  (shape 3) and φ_T = T_k R e_z  (shape 3).
 
-The normalization denominator (1 + ||\u03c6||^2) is the standard regressor
-normalization from Ioannou & Sun (1996) \u00a74.4.  It is critical here because
-\u03c6_T = T_k * R e_z grows with the commanded thrust.  Without normalization,
+The normalization denominator (1 + ||φ||^2) is the standard regressor
+normalization from Ioannou & Sun (1996) §4.4.  It is critical here because
+φ_T = T_k * R e_z grows with the commanded thrust.  Without normalization,
 when T_k is large (e.g. during a step-position transient), the single-step
-update  dt * \u03b3_T * ||\u03c6_T|| * ||\u03c8_T||  can exceed the entire projection
-range [\u03b8_min, \u03b8_max], saturating the estimate in one step and causing
+update  dt * γ_T * ||φ_T|| * ||ψ_T||  can exceed the entire projection
+range [θ_min, θ_max], saturating the estimate in one step and causing
 the closed-loop system to diverge.
 
-Sign derivation (positive for translational):
-  \u0117_v = v\u0307 - v\u0307_d contains +\u03b8_true * T_k * R e_z  (the matched uncertainty term).
-  Substituting \u0117\u0302_T and \u03b8\u0303_T = \u03b8_true - \u03b8\u0302_T into dV/dt and requiring
-  the cross term to vanish gives:
-    d\u03b8\u0302_T/dt = +\u03b3_T (\u03c6_T \u00b7 \u03c8_T)    [positive sign]
-  (the negative sign is correct only if x_T is defined as desired minus actual).
+Sign derivation (negative for both loops):
+  Define parameter error  θ̃_T = θ̂_T - θ_true.
+  The velocity error dynamics contain the matched uncertainty term
+  +θ̃_T * φ_T  (regardless of the sign convention used for x_T).
+  Substituting into dV/dt and requiring the θ̃_T cross term to vanish:
+
+    dV/dt ⊇ θ̃_T * [φ_Tᵀ ψ_T + θ̂_T_dot / γ_T]  = 0
+    => θ̂_T_dot = -γ_T * (φ_T · ψ_T)    [NEGATIVE sign]
+
+  This is independent of whether x_T = actual-desired or desired-actual.
 """
 from __future__ import annotations
 import numpy as np
@@ -55,20 +59,20 @@ _G = 9.81
 class TranslationalMRAC:
     """Outer (translational) MRAC loop.
 
-    Adapts inverse-mass estimate \u03b8\u0302_T to minimise position/velocity tracking
+    Adapts inverse-mass estimate θ̂_T to minimise position/velocity tracking
     error.
 
     Lyapunov function (eq. M10):
-        V_T = \u00bd x_T\u1d40 P_T x_T + (1/2\u03b3_T) \u03b8\u0303_T\u00b2
+        V_T = ½ x_Tᵀ P_T x_T + (1/2γ_T) θ̃_T²
 
     Adaptation law with x_T = actual - desired and regressor normalization (eq. M11-norm):
-        d\u03b8\u0302_T/dt = +\u03b3_T * (\u03c6_T\u1d40 \u03c8_T) / (1 + ||\u03c6_T||\u00b2)
+        dθ̂_T/dt = -γ_T * (φ_Tᵀ ψ_T) / (1 + ||φ_T||²)
 
     With sigma-modification (eq. M18-norm):
-        d\u03b8\u0302_T/dt = +\u03b3_T * (\u03c6_T\u1d40 \u03c8_T - \u03c3 \u03b8\u0302_T) / (1 + ||\u03c6_T||\u00b2)
+        dθ̂_T/dt = -γ_T * (φ_Tᵀ ψ_T + σ θ̂_T) / (1 + ||φ_T||²)
 
     With dead-zone (eq. M13):
-        d\u03b8\u0302_T/dt = above expression  if ||x_T|| > \u03b5,  else 0
+        dθ̂_T/dt = above expression  if ||x_T|| > ε,  else 0
     """
 
     def __init__(self, vehicle: VehicleConfig, ctrl: ControllerConfig):
@@ -80,18 +84,18 @@ class TranslationalMRAC:
         self.KP_p = (wn ** 2) * np.eye(3)
         self.KD_p = (2.0 * zeta * wn) * np.eye(3)
 
-        # Reference model A_m_p (6\u00d76) and B_m_p (6\u00d73) \u2014 eq. M2
+        # Reference model A_m_p (6×6) and B_m_p (6×3) — eq. M2
         self.Am_p = np.block([
             [np.zeros((3, 3)), np.eye(3)],
             [-self.KP_p,       -self.KD_p],
         ])
         self.Bm_p = np.vstack([np.zeros((3, 3)), np.eye(3)])
 
-        # Lyapunov P_T: A_m_p\u1d40 P_T + P_T A_m_p = -Q_T
+        # Lyapunov P_T: A_m_pᵀ P_T + P_T A_m_p = -Q_T
         Q = np.diag([3.0, 3.0, 3.0, 1.0, 1.0, 1.0])
         self.P_p = scipy.linalg.solve_continuous_lyapunov(self.Am_p.T, -Q)
 
-        # Precompute B_m_p^T P_p (3\u00d76) for efficiency
+        # Precompute B_m_p^T P_p (3×6) for efficiency
         self._BmTP = self.Bm_p.T @ self.P_p
 
         # Maximum thrust = 3 g * true_mass_kg (physical ceiling)
@@ -132,9 +136,9 @@ class TranslationalMRAC:
         # range in one step during transients (see module docstring).
         norm_factor = 1.0 + float(np.dot(phi_T, phi_T))
 
-        # Positive sign: Lyapunov-consistent for x_T = actual - desired convention.
+        # Negative sign: Lyapunov-consistent for both x_T sign conventions.
         # See module docstring for the full derivation.
-        theta_T_dot = self.ctrl.gamma_T * float(np.dot(phi_T, psi_T))
+        theta_T_dot = -self.ctrl.gamma_T * float(np.dot(phi_T, psi_T))
 
         if robust == "deadzone":
             if np.linalg.norm(x_T) <= robust_param:
@@ -162,12 +166,12 @@ class TranslationalMRAC:
 class RotationalMRAC:
     """Inner (rotational) MRAC loop.
 
-    Adapts inverse-inertia estimates \u0398\u0302_R to minimise attitude/rate tracking
+    Adapts inverse-inertia estimates Θ̂_R to minimise attitude/rate tracking
     error.
 
-    Adaptation law with e_\u03a9 = \u03a9 - R^T R_d \u03a9_d (actual - desired) and
+    Adaptation law with e_Ω = Ω - R^T R_d Ω_d (actual - desired) and
     regressor normalization:
-        d\u0398\u0302_R/dt = -\u03b3_R \u00b7 (\u03c6_R \u2299 e_\u03a9) / (1 + ||\u03c6_R||\u00b2)
+        dΘ̂_R/dt = -γ_R · (φ_R ⊙ e_Ω) / (1 + ||φ_R||²)
     """
 
     def __init__(self, vehicle: VehicleConfig, ctrl: ControllerConfig):
@@ -211,7 +215,7 @@ class RotationalMRAC:
         # Saturate torque command to physical authority
         tau_k = np.clip(tau_k_raw, -self._tau_max, self._tau_max)
 
-        # Rotational regressor \u03c6_R
+        # Rotational regressor φ_R
         phi_R = tau_k - np.cross(state.Omega, J_hat @ state.Omega)
 
         # Regressor normalization: same rationale as translational loop.
