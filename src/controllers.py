@@ -55,6 +55,9 @@ class TranslationalMRAC:
         Q = np.diag([3.0, 3.0, 3.0, 1.0, 1.0, 1.0])
         self.P_p = scipy.linalg.solve_continuous_lyapunov(self.Am_p.T, -Q)
 
+        # Maximum thrust = 3 g * true_mass_kg (physical ceiling, prevents blow-up)
+        self._T_max = 3.0 * float(vehicle.true_mass_kg) * _G
+
     def compute(
         self,
         state: VehicleState,
@@ -81,12 +84,17 @@ class TranslationalMRAC:
         a_fb = -self.KP_p @ e_p - self.KD_p @ e_v
         t_cmd = ref.a_d + a_fb + _G * _EZ
         t_cmd_norm = float(np.linalg.norm(t_cmd))
-        T_k = t_cmd_norm / max(theta_T_hat, self.ctrl.theta_T_min)
+
+        # Raw thrust from specific-force magnitude / estimated inverse-mass
+        T_k_raw = t_cmd_norm / max(theta_T_hat, self.ctrl.theta_T_min)
+
+        # Clamp to physical ceiling [0, 3g * true_mass] to prevent blow-up
+        T_k = float(np.clip(T_k_raw, 0.0, self._T_max))
 
         # Adaptation signal (eq. M11)
         x_T = np.hstack((e_p, e_v))
         psi_T = self.Bm_p.T @ (self.P_p @ x_T)      # (3,)
-        phi_T = T_k * (state.R @ _EZ)                # (3,)
+        phi_T = T_k * (state.R @ _EZ)                # (3,) — use clamped T_k
         theta_T_dot = self.ctrl.gamma_T * float(phi_T @ psi_T)
 
         # Robust modifications

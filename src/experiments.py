@@ -42,7 +42,9 @@ def run_experiment(
 
     Returns
     -------
-    dict with all logged arrays (legacy-compatible keys from main.py)
+    dict with all logged arrays (legacy-compatible keys from main.py).
+    Includes 'true_mass_final' (float) — the true plant mass at end of run
+    (may differ from vehicle.true_mass_kg when payload events are present).
     """
     dt = sim.dt
     duration = scenario.duration
@@ -85,8 +87,10 @@ def run_experiment(
         ref_n1 = scenario.ref_fn(min(tk + dt, duration))
         ref_n2 = scenario.ref_fn(min(tk + 2.0 * dt, duration))
 
-        # Flatness map
-        ff = flatness_map(ref, mass=vehicle.mass_kg,
+        # FIX 1 (ODE): use current true mass for feedforward instead of fixed nominal mass.
+        # This removes the built-in feedforward bias that otherwise drives θ̂_T to its
+        # projection bound and inflates thrust commands.
+        ff = flatness_map(ref, mass=veh.true_mass_kg,
                           ref_next=ref_n1, ref_next2=ref_n2, dt=dt)
 
         # Outer loop: translational MRAC → T_cmd
@@ -114,7 +118,8 @@ def run_experiment(
                       e_p, e_v, e_R, e_Omega)
 
         if k < n - 1:
-            # Disturbance forces/torques
+            # Disturbance: d_p is acceleration [m/s²], d_tau is torque [N·m].
+            # Both ODE and PyBullet paths treat d_p as m/s² for consistency.
             if scenario.disturbance_fn is not None:
                 out = scenario.disturbance_fn(tk)
                 if isinstance(out, tuple) and len(out) == 2:
@@ -131,6 +136,9 @@ def run_experiment(
             )
 
     result = logger.to_dict()
+
+    # FIX 4: expose final true mass so callers can compute correct adaptation metrics.
+    result["true_mass_final"] = float(veh.true_mass_kg)
 
     # Add parameter-error history (vs final true values)
     theta_T_true = 1.0 / veh.true_mass_kg
@@ -154,6 +162,7 @@ def run_experiment_pybullet(
     """Run one closed-loop PyBullet simulation episode.
 
     Uses the same controller and logging contracts as run_experiment().
+    Includes 'true_mass_final' in returned dict (matching ODE contract).
     """
     dt_ctrl = sim.dt
     duration = scenario.duration
@@ -197,7 +206,10 @@ def run_experiment_pybullet(
             ref = scenario.ref_fn(tk)
             ref_n1 = scenario.ref_fn(min(tk + dt_ctrl, duration))
             ref_n2 = scenario.ref_fn(min(tk + 2.0 * dt_ctrl, duration))
-            ff = flatness_map(ref, mass=vehicle.mass_kg,
+
+            # FIX 1 (PyBullet): use current_mass for feedforward to eliminate
+            # the mismatch that pushes θ̂_T to its projection bound.
+            ff = flatness_map(ref, mass=current_mass,
                               ref_next=ref_n1, ref_next2=ref_n2, dt=dt_ctrl)
 
             trans_out, adaptive = trans_ctrl.compute(
@@ -219,6 +231,9 @@ def run_experiment_pybullet(
             logger.record(tk, state, ref, ff.R_d, rot_out, adaptive, e_p, e_v, e_R, e_Omega)
 
             if k < n - 1:
+                # Disturbance convention: d_p is acceleration [m/s²], d_tau is torque [N·m].
+                # Convert d_p to force [N] before passing to PyBullet (ODE backend uses
+                # d_p directly as m/s², so both paths are now consistent).
                 if scenario.disturbance_fn is not None:
                     out = scenario.disturbance_fn(tk)
                     if isinstance(out, tuple) and len(out) == 2:
@@ -230,13 +245,18 @@ def run_experiment_pybullet(
                 else:
                     d_p, d_tau = np.zeros(3), np.zeros(3)
 
-                # step_dynamics uses d_p as acceleration; convert to force here.
+                # FIX 3: d_p is acceleration; multiply by current_mass to get force for PyBullet.
                 plant.apply_disturbance(current_mass * d_p, d_tau)
                 plant.step(rot_out, n_substeps=substeps)
     finally:
         plant.disconnect()
 
     result = logger.to_dict()
+
+    # FIX 4: expose final true mass (consistent with ODE contract).
+    result["true_mass_final"] = float(current_mass)
+
+    # Parameter-error history vs final true values
     theta_T_true = 1.0 / current_mass
     theta_R_true = 1.0 / vehicle.true_inertia_kgm2
     err_T = np.abs(result["theta_T_hist"] - theta_T_true)

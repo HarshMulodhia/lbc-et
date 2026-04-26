@@ -191,11 +191,15 @@ def run_one(
     else:
         raise ValueError(f"Unsupported backend: {backend}")
 
+    # FIX 4: use final true mass from the result dict (accounts for payload events)
+    # rather than the initial vehicle.true_mass_kg.
+    true_mass_for_metrics = float(res.get("true_mass_final", vehicle.true_mass_kg))
+
     # Metrics
     pos_m = compute_position_metrics(res["t"], res["e_p"])
     att_m = compute_attitude_metrics(res["t"], res["e_R"])
     adapt_m = compute_adaptation_metrics(
-        res["t"], res["theta_T_hist"], vehicle.true_mass_kg
+        res["t"], res["theta_T_hist"], true_mass_for_metrics
     )
     effort_m = compute_control_effort(res["t"], res["u"], res["tau"])
 
