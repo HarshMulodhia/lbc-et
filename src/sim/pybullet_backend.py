@@ -88,15 +88,7 @@ class QuadrotorPyBullet:
 
         # 4-rotor plus-frame mixing matrix Γ ∈ R^{4×4}
         # rows: [F_total, τ_x, τ_y, τ_z] in terms of rotor forces F_i [N]
-        # Note: URDF rotor links are visual; aggregate thrust/torque are
-        # applied to the base body in this backend.
-        # Rotor index convention:
-        #   F0: +x (CCW), F1: +y (CW), F2: -x (CCW), F3: -y (CW)
-        # τ_x = l(F1 - F3), τ_y = l(-F0 + F2), τ_z = k_q(F0 - F1 + F2 - F3)
         l = vehicle.arm_length_m
-        # Aerodynamic yaw moment per rotor force: c_tau = tau_i / F_i.
-        # k_thrust and k_torque are usually given per-omega^2, so their
-        # ratio gives a consistent force-to-torque map.
         k_t = max(float(vehicle.k_thrust), 1e-12)
         c_tau = float(vehicle.k_torque) / k_t
         self._Gamma = np.array([
@@ -106,6 +98,17 @@ class QuadrotorPyBullet:
             [c_tau,    -c_tau,     c_tau,    -c_tau],
         ])
         self._Gamma_inv = np.linalg.pinv(self._Gamma)
+
+        # FIX 1: per-rotor force upper bound from physical rotor limits.
+        # F_max = k_thrust * omega_max^2  (each rotor).
+        self._F_rotor_max = float(vehicle.k_thrust) * float(vehicle.max_rotor_speed_rads) ** 2
+
+        # FIX 2: vehicle-level thrust and torque ceilings (consistent with
+        # TranslationalMRAC and a sensible rotational authority).
+        _g = 9.81
+        self._T_max = 3.0 * float(vehicle.true_mass_kg) * _g
+        # Per-axis torque limit: 2 * m * g * arm (generous but finite).
+        self._tau_max = 2.0 * float(vehicle.true_mass_kg) * _g * float(vehicle.arm_length_m)
 
         if urdf_path is None:
             urdf_path = Path(__file__).parent.parent.parent / "assets" / "quadrotor.urdf"
@@ -217,10 +220,20 @@ class QuadrotorPyBullet:
         )
 
     def _control_to_rotor_forces(self, control: ControlOutput) -> NDArray:
-        """Map (T_cmd, tau_cmd) → 4 rotor force commands via Γ⁻¹."""
-        u = np.array([control.T_cmd, *control.tau_cmd])
+        """Map (T_cmd, tau_cmd) → 4 rotor force commands via Γ⁻¹.
+
+        FIX: clip rotor forces to [0, F_rotor_max] (not just ≥ 0) so that
+        large torque commands cannot produce arbitrarily large rotor forces
+        that sum to an unbounded net thrust after mixing.
+        """
+        # FIX 2a: saturate tau_cmd per-axis before inverse mixing so that
+        # huge geometric feedback errors (during divergence) do not escape
+        # into the actuator model.
+        tau_sat = np.clip(control.tau_cmd, -self._tau_max, self._tau_max)
+        u = np.array([control.T_cmd, *tau_sat])
         F_cmd = self._Gamma_inv @ u
-        return np.clip(F_cmd, 0.0, None)
+        # FIX 1: clip both below (≥0) and above (≤F_rotor_max).
+        return np.clip(F_cmd, 0.0, self._F_rotor_max)
 
     def apply_disturbance(self, force_world: NDArray, torque_body: NDArray) -> None:
         """Apply disturbance wrench once (for the next simulation step)."""
@@ -261,17 +274,20 @@ class QuadrotorPyBullet:
         VehicleState after stepping
         """
         client, body_id = self._require_connected()
-        # Rotor force commands (clipped to ≥ 0)
+        # Rotor force commands (clipped to [0, F_rotor_max])
         F_cmd = self._control_to_rotor_forces(control)
 
         for _ in range(n_substeps):
             # Update motor lag with the fixed physics time-step each substep
             F_actual = self._motor.step(F_cmd, self.dt_sim)
 
-            # Reconstruct effective thrust and torque
+            # Reconstruct effective thrust and torque from physical rotor forces
             u_actual = self._Gamma @ F_actual
-            T_actual = float(u_actual[0])
-            tau_actual = u_actual[1:4]
+            # FIX 3: cap reconstructed thrust at the same ceiling used by
+            # TranslationalMRAC so no energy source outside the controller
+            # can push the vehicle to infinity.
+            T_actual = float(np.clip(u_actual[0], 0.0, self._T_max))
+            tau_actual = np.clip(u_actual[1:4], -self._tau_max, self._tau_max)
 
             # Read current orientation for world-frame thrust direction
             state = self.get_state()
