@@ -1,6 +1,11 @@
 """Shared dataclasses for inter-module data exchange.
 
 All types match the contracts in docs/04_integration_design.md §3.
+
+IMPORTANT: the defaults in VehicleConfig and ControllerConfig must stay
+in sync with config/vehicle.yaml so that direct dataclass instantiation
+(used in unit tests and notebooks) produces the same vehicle and controller
+as the YAML-loaded path in run_scenario.py.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
@@ -60,14 +65,24 @@ class AdaptiveState:
 
 @dataclass
 class VehicleConfig:
-    """Plant parameters (docs/04_integration_design.md §8)."""
+    """Plant parameters (docs/04_integration_design.md §8).
+
+    Rotor aerodynamic coefficients (must match config/vehicle.yaml):
+      k_thrust = 3.16e-2  N·s²/rad²   →  F_i = k_thrust * ω_i²
+      k_torque = 7.94e-3  N·m·s²/rad² →  M_i = k_torque * ω_i²
+    These give F_rotor_max = 3.16e-2 * 2618² ≈ 216,500 N (capped by T_max=3mg
+    in practice).  The old values 3.16e-10 / 7.94e-12 were wrong by ~8 orders
+    of magnitude, limiting total thrust to < 0.01 N and causing the drone to
+    fall immediately in PyBullet.
+    """
     mass_kg: float = 3.20
     inertia_kgm2: NDArray = field(
         default_factory=lambda: np.array([0.090, 0.095, 0.160])
     )
     arm_length_m: float = 0.30
-    k_thrust: float = 3.16e-10
-    k_torque: float = 7.94e-12
+    # Corrected rotor coefficients (SI: N·s²/rad² and N·m·s²/rad²)
+    k_thrust: float = 3.16e-2
+    k_torque: float = 7.94e-3
     max_rotor_speed_rads: float = 2618.0
     # True (unknown) plant parameters
     true_mass_kg: float = 3.65
@@ -78,25 +93,27 @@ class VehicleConfig:
 
 @dataclass
 class ControllerConfig:
-    """MRAC and reference-model gains (docs/03_mrac_robust.md §8)."""
-    outer_bandwidth_rads: float = 2.0
-    damping_ratio: float = 0.9
-    inner_kR: NDArray = field(default_factory=lambda: np.array([6.7, 7.2, 6.7]))
-    inner_kOmega: NDArray = field(default_factory=lambda: np.array([1.5, 1.6, 2.0]))
-    # FIX: gentler translational adaptation. gamma_T=0.5 is sufficient once
-    # Am_p and P_p are corrected and prevents overly aggressive parameter
-    # updates that can amplify noise or transient modelling errors.
-    gamma_T: float = 0.5
+    """MRAC and reference-model gains (docs/03_mrac_robust.md §8).
+
+    Defaults mirror config/vehicle.yaml exactly so that direct instantiation
+    and the YAML-loaded path produce identical controllers.
+    """
+    outer_bandwidth_rads: float = 3.0
+    damping_ratio: float = 1.0
+    inner_kR: NDArray = field(default_factory=lambda: np.array([8.04, 8.64, 8.04]))
+    inner_kOmega: NDArray = field(default_factory=lambda: np.array([1.8, 1.92, 2.4]))
+    gamma_T: float = 1.8
     gamma_R: float = 1.0
-    # Projection bounds (inverse mass range).
-    theta_T_min: float = 1.0 / 10.0   # corresponds to max apparent mass of 10 kg
-    theta_T_max: float = 1.0 / 1.0    # corresponds to min apparent mass of 1 kg
-    # Projection bounds (inverse inertia per axis).
+    # Projection bounds — must strictly contain true inverse parameters.
+    # true θ_T = 1/3.65 ≈ 0.274  →  inside [0.1667, 0.5]
+    theta_T_min: float = 0.1667   # = 1/6.0 kg⁻¹
+    theta_T_max: float = 0.5000   # = 1/2.0 kg⁻¹
+    # true Θ_R = 1/[0.105, 0.112, 0.185] ≈ [9.52, 8.93, 5.41]  →  inside bounds
     theta_R_min: NDArray = field(
-        default_factory=lambda: np.array([2.0, 2.0, 1.0])
+        default_factory=lambda: np.array([5.0, 5.0, 3.0])
     )
     theta_R_max: NDArray = field(
-        default_factory=lambda: np.array([40.0, 40.0, 25.0])
+        default_factory=lambda: np.array([25.0, 25.0, 15.0])
     )
 
 
