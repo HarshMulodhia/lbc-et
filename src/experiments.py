@@ -54,8 +54,12 @@ def run_experiment(
     # Mutable copy of vehicle for payload events
     veh = copy.copy(vehicle)
 
-    # Initial state
-    p0 = np.array([0.0, 0.0, scenario.initial_altitude])
+    # BUG FIX: initialise position at the trajectory starting point so that
+    # e_p(0) = 0 for every scenario.  The old code used [0, 0, initial_altitude]
+    # which mismatches flat_reference(0).p_d = [0, 0.311, 1.2] for
+    # BASELINE_SINUSOID, creating a large initial error that saturates thrust
+    # from step 0.
+    p0 = np.array(scenario.ref_fn(0.0).p_d, dtype=float)
     state = VehicleState(
         p=p0.copy(), v=np.zeros(3), R=np.eye(3), Omega=np.zeros(3)
     )
@@ -191,7 +195,12 @@ def run_experiment_pybullet(
         use_gui=use_gui,
     )
     plant.connect()
-    plant.reset_state(np.array([0.0, 0.0, scenario.initial_altitude], dtype=float))
+    # BUG FIX: start at the trajectory's initial position so e_p(0) = 0.
+    # Previously used [0, 0, initial_altitude] which mismatches trajectories
+    # whose starting point is not at the world origin (e.g. BASELINE_SINUSOID
+    # starts at [0, 0.311, 1.2] but initial_altitude was 0.9).
+    p0 = np.array(scenario.ref_fn(0.0).p_d, dtype=float)
+    plant.reset_state(p0)
     current_mass = float(vehicle.true_mass_kg)
     try:
         for k, tk in enumerate(t_arr):

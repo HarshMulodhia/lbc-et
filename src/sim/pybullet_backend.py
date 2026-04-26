@@ -203,7 +203,15 @@ class QuadrotorPyBullet:
     # ------------------------------------------------------------------
 
     def get_state(self) -> VehicleState:
-        """Read position, velocity, orientation from PyBullet."""
+        """Read position, velocity, orientation from PyBullet.
+
+        NOTE: pb.getBaseVelocity() returns angular velocity in the WORLD
+        frame, but the controller (error computation, feedforward torque,
+        and adaptive update) all expect Omega in the BODY frame.
+        Transform: Omega_body = R^T @ Omega_world.
+        Linear velocity is already in world frame, which matches what the
+        controller expects for state.v.
+        """
         client, body_id = self._require_connected()
         pos, orn = pb.getBasePositionAndOrientation(
             body_id, physicsClientId=client
@@ -212,11 +220,13 @@ class QuadrotorPyBullet:
             body_id, physicsClientId=client
         )
         R = np.array(pb.getMatrixFromQuaternion(orn)).reshape(3, 3)
+        # BUG FIX: ang_vel from PyBullet is in world frame; rotate to body frame.
+        Omega_body = R.T @ np.array(ang_vel, dtype=float)
         return VehicleState(
             p=np.array(pos, dtype=float),
             v=np.array(lin_vel, dtype=float),
             R=R,
-            Omega=np.array(ang_vel, dtype=float),
+            Omega=Omega_body,
         )
 
     def _control_to_rotor_forces(self, control: ControlOutput) -> NDArray:
