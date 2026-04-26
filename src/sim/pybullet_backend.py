@@ -182,7 +182,18 @@ class QuadrotorPyBullet:
         )
 
     def reset_state(self, position: NDArray) -> None:
-        """Reset base pose and zero base velocity."""
+        """Reset base pose, zero base velocity, and pre-spool motors to hover.
+
+        The MotorModel integrates from its current F state each substep.
+        If F starts at zero (the default), the drone free-falls for the
+        entire motor time-constant transient (~5 × τ_m = 0.1 s) before
+        developing enough thrust to hover.  With the 10 substeps per
+        control step used in the scenario runner this causes an immediate
+        ground strike on the first step.
+
+        Fix: seed F to the per-rotor hover equilibrium so T_actual ≈ mg
+        from the very first substep.
+        """
         client, body_id = self._require_connected()
         quat = [0.0, 0.0, 0.0, 1.0]
         pb.resetBasePositionAndOrientation(
@@ -197,6 +208,10 @@ class QuadrotorPyBullet:
             angularVelocity=[0.0, 0.0, 0.0],
             physicsClientId=client,
         )
+        # Pre-spool motors to hover equilibrium: each of the 4 rotors
+        # carries 1/4 of the total hover thrust (m * g).
+        hover_F_per_rotor = float(self.vehicle.true_mass_kg) * 9.81 / 4.0
+        self._motor.F = np.ones(4) * hover_F_per_rotor
 
     # ------------------------------------------------------------------
     # State / stepping
